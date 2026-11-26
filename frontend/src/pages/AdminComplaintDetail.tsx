@@ -1,70 +1,158 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { ArrowLeft, RefreshCw, ShieldCheck } from 'lucide-react';
+import { ArrowLeft, Building2, RefreshCw, ShieldCheck } from 'lucide-react';
 import { useResource } from '../hooks/useResource';
 import { api } from '../services/api';
 import { ErrorPanel, Spinner, useToast } from '../components/ui';
 import { DirectResolution } from '../components/DirectResolution';
 import { StatusBadge } from '../components/Complaints';
 import { SlaCountdown, WorkRecord, TaskHistory } from '../components/Work';
-import { LocationMap } from '../components/LocationMap';
 import { formatDate, type Complaint } from '../types/complaints';
 import type { AdminConfig, AdminDetail } from '../types/admin';
 
 function DetailBody({ initial, config, refresh }: { initial: AdminDetail; config: AdminConfig | null; refresh: () => void }) {
-  const [complaint, setComplaint] = useState(initial.complaint); const [busy, setBusy] = useState(false); const [error, setError] = useState('');
-  const [reviewNotes, setReviewNotes] = useState(''); const [officer, setOfficer] = useState('');
-  const [priority, setPriority] = useState(''); const [department, setDepartment] = useState(''); const [reason, setReason] = useState('');
+  const [complaint, setComplaint] = useState(initial.complaint);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const [officer, setOfficer] = useState('');
+  const [priority, setPriority] = useState('');
+  const [department, setDepartment] = useState('');
+  const [reason, setReason] = useState('');
   const [action, setAction] = useState<'PRIORITY' | 'DEPARTMENT' | 'ESCALATE'>('PRIORITY');
-  // Preserve the exact command until its response is received, including a lost-response retry.
   const pending = useRef<{ key: string; body: Record<string, unknown> } | null>(null);
   const toast = useToast();
-  useEffect(() => { if (!busy && !pending.current) setComplaint(value => initial.complaint.workVersion >= value.workVersion ? initial.complaint : value); }, [initial, busy]);
-  const independent = !complaint.parentComplaintId; const editable = independent && complaint.analysisState === 'COMPLETE' && complaint.status !== 'RESOLVED';
-  const assignable = editable && ['AI_ANALYZED', 'ASSIGNED'].includes(complaint.status);
+
+  useEffect(() => { if (!busy && !pending.current) setComplaint(v => initial.complaint.workVersion >= v.workVersion ? initial.complaint : v); }, [initial, busy]);
+
+  const isClosed = ['SOLVED', 'CLOSED', 'REJECTED'].includes(complaint.status);
   const eligible = config?.officers.filter(item => item.departmentId === complaint.departmentId && item.id !== complaint.officerId) || [];
+
   async function command(endpoint: string, fields: Record<string, unknown>) {
     if (busy) return false;
     const key = JSON.stringify([endpoint, fields]);
     if (pending.current?.key !== key) pending.current = { key, body: { ...fields, requestId: crypto.randomUUID(), expectedVersion: complaint.workVersion } };
-    setBusy(true); setError('');
+    setBusy(true);
+    setError('');
     try {
       const result = await api<{ complaint: Complaint }>(`/complaints/${complaint.complaintId}/${endpoint}`, { method: 'POST', body: JSON.stringify(pending.current.body) });
-      setComplaint(result.complaint); pending.current = null; refresh(); toast(endpoint === 'review' ? fields.decision === 'VERIFY' ? 'Resolution verified. The issue is now closed.' : 'Returned to the officer for rework.' : 'Administrator update saved.'); return true;
-    } catch (failure) { setError((failure as Error).message); return false; } finally { setBusy(false); }
+      setComplaint(result.complaint);
+      pending.current = null;
+      refresh();
+      toast('Administrator update saved.');
+      return true;
+    } catch (failure) {
+      setError((failure as Error).message);
+      return false;
+    } finally {
+      setBusy(false);
+    }
   }
-  function reload() { pending.current = null; setError(''); refresh(); }
-  return <>
-    <div className="page-title complaint-detail-title"><div><span className="eyebrow muted">ADMINISTRATOR REVIEW / #{complaint.complaintId}</span><h1>{complaint.title}</h1><p>{complaint.departmentName || 'Unassigned'} · {complaint.category || 'Uncategorized'}</p></div><StatusBadge status={complaint.status} /></div>
-    <div className="task-detail-summary"><span className={`urgency-pill ${(complaint.urgencyLevel || '').toLowerCase()}`}>{complaint.urgencyLevel || 'Unrated'}</span><SlaCountdown deadline={complaint.slaDeadline} resolved={complaint.status === 'RESOLVED'} /><button className="text-link" disabled={busy} onClick={reload}><RefreshCw size={14} />Refresh record</button></div>
-    {error && <div className="work-error" role="alert"><p>{error} Your entries are retained. Retry the same action if its response was lost, or refresh the record after a conflict.</p><button className="text-link" disabled={busy} onClick={reload}>Reload latest record</button></div>}
-    {!independent && <div className="work-review-note"><p>This report follows its parent issue’s progress. Review and update <Link to={`/admin/complaints/${complaint.duplicateGroup?.complaintId || complaint.parentComplaintId}`}>the parent issue</Link>. Its citizen evidence remains a separate record.</p></div>}
-    {complaint.isDemo && <div className="work-review-note"><p><strong>Synthetic demonstration report.</strong> The report, field evidence and preloaded history are demonstration data.</p></div>}{complaint.escalation && <div className="work-review-note"><p><strong>Marked for escalation</strong> · {complaint.escalation.reason}<br />{complaint.escalation.name} · {formatDate(complaint.escalation.at, true)}</p></div>}
-    <div className="complaint-detail-layout admin-detail-layout"><div className="complaint-detail-main">
-      <DirectResolution initial={complaint} onResolved={value => { setComplaint(value); refresh(); }} disabled={busy} onBusy={setBusy} />
-      <WorkRecord complaint={complaint} />
-      {independent && complaint.status === 'VERIFICATION_PENDING' && <section className="panel admin-panel verification-panel"><div className="panel-heading"><div><span className="eyebrow muted">FINAL QUALITY CHECK</span><h2>Review this resolution</h2></div><ShieldCheck size={25} /></div><p>Compare the before and after photos above and read the officer’s notes. Verify only when the submitted work resolves the concern. Returning it requires a new after photo and resubmission.</p><label htmlFor="review-notes">Review notes / reason</label><textarea id="review-notes" value={reviewNotes} onChange={event => setReviewNotes(event.target.value)} disabled={busy} rows={4} minLength={10} maxLength={2000} placeholder="Record what you verified, or explain what the officer needs to correct." /><small>At least 10 characters. Visible to the officer and reporting citizen.</small><div className="review-buttons"><button className="btn btn-primary" disabled={busy || reviewNotes.trim().length < 10 || !complaint.workEvidence.some(item => item.stage === 'BEFORE') || !complaint.workEvidence.some(item => item.stage === 'AFTER')} onClick={() => void command('review', { decision: 'VERIFY', notes: reviewNotes.trim() })}>Verify resolution</button><button className="btn btn-secondary" disabled={busy || reviewNotes.trim().length < 10} onClick={() => void command('review', { decision: 'REJECT', notes: reviewNotes.trim() })}>Return for rework</button></div></section>}
-      {complaint.status === 'RESOLVED' && <div className="submission-success" role="status"><ShieldCheck size={24} /><div><strong>{complaint.resolutionMethod === 'VERIFIED' ? 'Verified and closed' : 'Resolved and closed'}</strong><p>{complaint.resolvedAt && formatDate(complaint.resolvedAt, true)} · Citizen status and operational counts now reflect this outcome.</p></div></div>}
-      <section className="panel admin-panel"><div className="panel-heading"><h2>The reported concern</h2></div><p className="admin-description">{complaint.description}</p><div className="admin-facts"><div><span>Reported by</span><strong>{initial.citizen?.name || 'Account unavailable'}</strong><small>{initial.citizen?.email}</small></div><div><span>Submitted</span><strong>{formatDate(complaint.createdAt, true)}</strong></div><div><span>Citizen category</span><strong>{complaint.reportedCategory || 'Not selected'}</strong></div></div>
-        {complaint.media.length ? <div className="evidence-gallery task-citizen-evidence">{complaint.media.map(item => item.kind === 'image' ? <a key={item.id} href={item.url} target="_blank" rel="noreferrer"><img src={item.url} alt={item.originalName} /></a> : <video key={item.id} src={item.url} controls preload="metadata" />)}</div> : <p className="work-help">No citizen photos or video attached.</p>}
-      </section>
-      <section className="panel admin-panel"><div className="panel-heading"><h2>Analysis and routing</h2><span className="category-chip">{complaint.analysisState}</span></div>{complaint.aiAnalysis ? <><p className="work-help">{complaint.aiAnalysis.method} · Version {complaint.aiAnalysis.version}. This prototype uses text rules; a person reviews the outcome.</p><div className="admin-facts"><div><span>Suggested category</span><strong>{complaint.aiAnalysis.category}</strong></div><div><span>Rule confidence</span><strong>{Math.round(complaint.aiAnalysis.confidence * 100)}%</strong></div><div><span>Original urgency score</span><strong>{Math.round((complaint.urgencyScore || 0) * 100)} / 100</strong></div></div><ul className="analysis-reasons">{complaint.aiAnalysis.urgency.factors.map((factor, index) => <li key={index}><strong>{factor.name}: +{Math.round(factor.contribution * 100)} points</strong><span>{factor.reason}</span></li>)}</ul>{complaint.aiAnalysis.warnings.map((warning, index) => <p key={index} className="work-help">{warning}</p>)}</> : <p className="work-help">{complaint.analysisError || 'Analysis has not completed. Assignment becomes available after analysis.'}</p>}{complaint.priorityOverride && <div className="work-review-note"><p>Administrator priority: <strong>{complaint.priorityOverride.level}</strong> · {complaint.priorityOverride.reason}<br />Changed by {complaint.priorityOverride.name} on {formatDate(complaint.priorityOverride.at, true)}. The original rule score is retained.</p></div>}{complaint.departmentOverride && <p className="work-help">Department override: {complaint.departmentOverride.reason}</p>}</section>
-      <section className="panel complaint-location-panel"><div className="panel-heading"><h2>Issue location</h2></div><p className="complaint-place">{complaint.location.label}</p><LocationMap value={complaint.location} /><p className="work-help">{complaint.location.latitude.toFixed(6)}, {complaint.location.longitude.toFixed(6)}</p></section>
-      <section className="panel admin-panel"><div className="panel-heading"><h2>Associated reports</h2><span>{initial.groupTotal}</span></div><p className="work-help">Citizen-confirmed links share the parent issue’s outcome. Only the parent is counted in operational analytics.</p><ul className="admin-related">{initial.group.map(item => <li key={item.id}><Link to={`/admin/complaints/${item.complaintId}`}>#{item.complaintId} · {item.title}</Link></li>)}</ul>{initial.groupTotal > 25 && <p className="work-help">Showing the first 25 reports.</p>}</section>
-    </div><aside className="complaint-detail-aside">
-      {assignable && <section className="panel admin-panel"><h2>Assign responsibility</h2><p className="work-help">{complaint.officerName ? `Current officer: ${complaint.officerName}` : 'Choose an active officer in the routed department.'}</p><form className="assignment-form" onSubmit={event => { event.preventDefault(); void command('assign', { officerId: officer }).then(ok => { if (ok) setOfficer(''); }); }}><label htmlFor="admin-officer">Responsible officer</label><select id="admin-officer" value={officer} onChange={event => setOfficer(event.target.value)} disabled={busy || !eligible.length} required><option value="">{eligible.length ? 'Select an officer' : 'No eligible officer available'}</option>{eligible.map(item => <option key={item.id} value={item.id}>{item.name} · {item.activeTasks} open</option>)}</select><button className="btn btn-primary btn-small" disabled={busy || !eligible.some(item => item.id === officer)}>{complaint.officerId ? 'Reassign officer' : 'Assign officer'}</button></form>{!eligible.length && <p className="work-help">No other active officer is configured in this department.</p>}</section>}
-      {editable && <section className="panel admin-panel"><h2>Administrator controls</h2><form className="admin-edit-form" onSubmit={event => { event.preventDefault(); void command('admin-update', { action, reason: reason.trim(), ...(action === 'PRIORITY' ? { priority } : action === 'DEPARTMENT' ? { departmentId: department } : {}) }).then(ok => { if (ok) setReason(''); }); }}><label>Update<select aria-label="Administrator action" value={action} disabled={busy} onChange={event => setAction(event.target.value as typeof action)}><option value="PRIORITY">Change priority</option>{assignable && <option value="DEPARTMENT">Change department</option>}{!complaint.escalation && <option value="ESCALATE">Mark for escalation</option>}</select></label>
-        {action === 'PRIORITY' && <><label>Priority<select aria-label="New priority" value={priority} disabled={busy} required onChange={event => setPriority(event.target.value)}><option value="">Choose priority</option>{['HIGH', 'MEDIUM', 'LOW'].map(value => <option key={value}>{value}</option>)}</select></label><p className="work-help">Recalculates the deadline from original submission using the saved SLA rule.</p></>}
-        {action === 'DEPARTMENT' && <><label>Department<select aria-label="New department" value={department} disabled={busy} required onChange={event => setDepartment(event.target.value)}><option value="">Choose department</option>{config?.departments.filter(item => item._id !== complaint.departmentId).map(item => <option value={item._id} key={item._id}>{item.name}</option>)}</select></label><p className="work-help">Clears an unaccepted officer assignment. Choose the new officer afterward.</p></>}
-        {action === 'ESCALATE' && <p className="work-help">Adds an escalation marker and reason to the record. Queues an in-app escalation alert for the responsible officer and administrators.</p>}
-        <label>Reason<textarea aria-label="Update reason" rows={3} value={reason} disabled={busy} required minLength={10} maxLength={1000} onChange={event => setReason(event.target.value)} /></label><button className="btn btn-secondary btn-small" disabled={busy || reason.trim().length < 10 || (action === 'PRIORITY' && !priority) || (action === 'DEPARTMENT' && (!department || !assignable)) || (action === 'ESCALATE' && !!complaint.escalation)}>Save update</button></form><p className="work-help">Status follows the work and review actions. Resolve eligible work directly or complete administrator verification.</p></section>}
-      <TaskHistory complaint={complaint} />
-    </aside></div>
-  </>;
+
+  return (
+    <>
+      <div className="page-title complaint-detail-title">
+        <div>
+          <span className="eyebrow muted">ADMINISTRATION / #{complaint.complaintId}</span>
+          <h1>{complaint.title}</h1>
+          <p>{complaint.departmentName || 'Unassigned'} · {complaint.category || 'General'}</p>
+        </div>
+        <StatusBadge status={complaint.status} />
+      </div>
+
+      <div className="task-detail-summary">
+        <span className={`urgency-pill ${(complaint.urgencyLevel || 'LOW').toLowerCase()}`}>{complaint.urgencyLevel || 'MEDIUM'}</span>
+        <SlaCountdown deadline={complaint.slaDeadline} resolved={isClosed} />
+        <button className="text-link" disabled={busy} onClick={refresh}><RefreshCw size={14} />Refresh</button>
+      </div>
+
+      {error && <div className="work-error" role="alert"><p>{error}</p></div>}
+      {complaint.escalation && <div className="work-review-note"><p><strong>Escalated (Level {complaint.escalationLevel})</strong> · {complaint.escalation.reason}</p></div>}
+
+      <div className="complaint-detail-layout admin-detail-layout">
+        <div className="complaint-detail-main">
+          <DirectResolution initial={complaint} onResolved={v => { setComplaint(v); refresh(); }} disabled={busy} onBusy={setBusy} />
+          <WorkRecord complaint={complaint} />
+          {isClosed && (
+            <div className="submission-success" role="status">
+              <ShieldCheck size={24} />
+              <div><strong>{complaint.status}</strong><p>{complaint.resolvedAt && formatDate(complaint.resolvedAt, true)}</p></div>
+            </div>
+          )}
+
+          <section className="panel admin-panel">
+            <div className="panel-heading"><h2>Issue Details</h2></div>
+            <p className="admin-description">{complaint.description}</p>
+            <div className="admin-facts">
+              <div><span>Reported by</span><strong>{initial.citizen?.name || 'User'}</strong><small>{initial.citizen?.email} ({initial.citizen?.role})</small></div>
+              <div><span>Submitted</span><strong>{formatDate(complaint.createdAt, true)}</strong></div>
+              <div><span>Issue Type</span><strong>{complaint.category || 'General'}</strong></div>
+            </div>
+          </section>
+
+          <section className="panel complaint-location-panel">
+            <div className="panel-heading"><h2>Campus Location</h2><Building2 size={18} /></div>
+            <p className="complaint-place">{complaint.location.label}</p>
+          </section>
+        </div>
+
+        <aside className="complaint-detail-aside">
+          {!isClosed && (
+            <section className="panel admin-panel">
+              <h2>Assign Department Staff</h2>
+              <form className="assignment-form" onSubmit={e => { e.preventDefault(); void command('assign', { officerId: officer }).then(ok => { if (ok) setOfficer(''); }); }}>
+                <select value={officer} onChange={e => setOfficer(e.target.value)} disabled={busy || !eligible.length} required>
+                  <option value="">{eligible.length ? 'Select staff member' : 'No eligible staff in department'}</option>
+                  {eligible.map(item => <option key={item.id} value={item.id}>{item.name} · {item.activeTasks} open</option>)}
+                </select>
+                <button className="btn btn-primary btn-small" disabled={busy || !officer}>Assign Staff</button>
+              </form>
+            </section>
+          )}
+
+          {!isClosed && (
+            <section className="panel admin-panel">
+              <h2>Administrator Controls</h2>
+              <form className="admin-edit-form" onSubmit={e => { e.preventDefault(); void command('admin-update', { action, reason: reason.trim(), ...(action === 'PRIORITY' ? { priority } : action === 'DEPARTMENT' ? { departmentId: department } : {}) }).then(ok => { if (ok) setReason(''); }); }}>
+                <select value={action} disabled={busy} onChange={e => setAction(e.target.value as any)}>
+                  <option value="PRIORITY">Change priority</option>
+                  <option value="DEPARTMENT">Change department</option>
+                  <option value="ESCALATE">Escalate to Level 2</option>
+                </select>
+                {action === 'PRIORITY' && (
+                  <select value={priority} required onChange={e => setPriority(e.target.value)}>
+                    <option value="">Choose priority</option>
+                    {['HIGH', 'MEDIUM', 'LOW'].map(v => <option key={v}>{v}</option>)}
+                  </select>
+                )}
+                {action === 'DEPARTMENT' && (
+                  <select value={department} required onChange={e => setDepartment(e.target.value)}>
+                    <option value="">Choose department</option>
+                    {config?.departments.map(item => <option value={item._id} key={item._id}>{item.name}</option>)}
+                  </select>
+                )}
+                <textarea rows={3} value={reason} required minLength={5} maxLength={1000} placeholder="Reason..." onChange={e => setReason(e.target.value)} />
+                <button className="btn btn-secondary btn-small" disabled={busy || reason.trim().length < 5}>Save update</button>
+              </form>
+            </section>
+          )}
+          <TaskHistory complaint={complaint} />
+        </aside>
+      </div>
+    </>
+  );
 }
 
 export default function AdminComplaintDetail() {
-  const { id } = useParams(); const resource = useResource<AdminDetail>(`/admin/complaints/${encodeURIComponent(id || '')}`, { pollMs: 3000 });
-  const config = useResource<AdminConfig>('/admin/config', { pollMs: 3000 });
-  return <><Link className="back-link report-back" to="/admin/complaints"><ArrowLeft size={15} />Back to complaint queue</Link>{resource.error && <ErrorPanel message={resource.error} retry={resource.refresh} />}{config.error && <p className="work-error" role="alert">Assignment configuration could not refresh. <button className="text-link" onClick={config.refresh}>Retry</button></p>}{resource.loading ? <Spinner label="Loading review record…" /> : resource.data && <DetailBody key={resource.data.complaint.id} initial={resource.data} config={config.data} refresh={resource.refresh} />}</>;
+  const { id } = useParams();
+  const resource = useResource<AdminDetail>(`/admin/complaints/${encodeURIComponent(id || '')}`, { pollMs: 3000 });
+  const config = useResource<AdminConfig>('/admin/config', { pollMs: 5000 });
+  return (
+    <>
+      <Link className="back-link report-back" to="/admin/complaints"><ArrowLeft size={15} />Back to all issues</Link>
+      {resource.error && <ErrorPanel message={resource.error} retry={resource.refresh} />}
+      {resource.loading ? <Spinner label="Loading issue…" /> : resource.data && (
+        <DetailBody key={resource.data.complaint.id} initial={resource.data} config={config.data} refresh={resource.refresh} />
+      )}
+    </>
+  );
 }

@@ -2,30 +2,71 @@ import type { PipelineStage } from 'mongoose';
 import { Complaint } from '../models/complaint.js';
 import { presentComplaints } from './related.js';
 
-// Linked reports follow one authoritative root, including closure and rework.
-// No cross-document status copies are required during administrator verification.
 export function effectiveWorkflowStages(): PipelineStage[] {
   return [
-    { $lookup: { from: 'complaints', localField: 'parentComplaintId', foreignField: '_id', as: '_root',
-      pipeline: [{ $project: { status: 1, resolvedAt: 1, slaDeadline: 1, urgencyLevel: 1, departmentId: 1 } }] } },
-    { $set: { _status: { $ifNull: [{ $arrayElemAt: ['$_root.status', 0] }, '$status'] },
-      _resolvedAt: { $cond: [{ $gt: [{ $size: '$_root' }, 0] }, { $arrayElemAt: ['$_root.resolvedAt', 0] }, '$resolvedAt'] },
-      _deadline: { $cond: [{ $gt: [{ $size: '$_root' }, 0] }, { $arrayElemAt: ['$_root.slaDeadline', 0] }, '$slaDeadline'] },
-      _department: { $cond: [{ $gt: [{ $size: '$_root' }, 0] }, { $arrayElemAt: ['$_root.departmentId', 0] }, '$departmentId'] },
-      _priority: { $ifNull: [{ $arrayElemAt: ['$_root.urgencyLevel', 0] }, '$urgencyLevel'] } } },
+    {
+      $lookup: {
+        from: 'complaints',
+        localField: 'parentComplaintId',
+        foreignField: '_id',
+        as: '_root',
+        pipeline: [{ $project: { status: 1, resolvedAt: 1, slaDeadline: 1, urgencyLevel: 1, departmentId: 1 } }],
+      },
+    },
+    {
+      $set: {
+        _status: { $ifNull: [{ $arrayElemAt: ['$_root.status', 0] }, '$status'] },
+        _resolvedAt: { $cond: [{ $gt: [{ $size: '$_root' }, 0] }, { $arrayElemAt: ['$_root.resolvedAt', 0] }, '$resolvedAt'] },
+        _deadline: { $cond: [{ $gt: [{ $size: '$_root' }, 0] }, { $arrayElemAt: ['$_root.slaDeadline', 0] }, '$slaDeadline'] },
+        _department: { $cond: [{ $gt: [{ $size: '$_root' }, 0] }, { $arrayElemAt: ['$_root.departmentId', 0] }, '$departmentId'] },
+        _priority: { $ifNull: [{ $arrayElemAt: ['$_root.urgencyLevel', 0] }, '$urgencyLevel'] },
+      },
+    },
   ];
 }
-export const priorityExpression = (field = '$urgencyLevel') => ({ $switch: { branches: [
-  { case: { $eq: [field, 'HIGH'] }, then: 3 }, { case: { $eq: [field, 'MEDIUM'] }, then: 2 }, { case: { $eq: [field, 'LOW'] }, then: 1 },
-], default: 0 } });
 
-export async function pagedComplaints(filter: Record<string, unknown>, page: number, limit: number, sort: Record<string, 1 |  -1>,
-  effectiveFilter: Record<string, unknown> = {}, effective = false) {
+export const priorityExpression = (field = '$urgencyLevel') => ({
+  $switch: {
+    branches: [
+      { case: { $eq: [field, 'HIGH'] }, then: 3 },
+      { case: { $eq: [field, 'MEDIUM'] }, then: 2 },
+      { case: { $eq: [field, 'LOW'] }, then: 1 },
+    ],
+    default: 0,
+  },
+});
+
+export async function pagedComplaints(
+  filter: Record<string, unknown>,
+  page: number,
+  limit: number,
+  sort: Record<string, 1 | -1>,
+  effectiveFilter: Record<string, unknown> = {},
+  effective = false,
+) {
   const now = new Date();
-  const stages: PipelineStage[] = [{ $match: filter }, ...(effective ? effectiveWorkflowStages() : []),
-    { $set: { _priorityRank: priorityExpression(effective ? '$_priority' : '$urgencyLevel'),
-      _deadlineSort: { $ifNull: [effective ? '$_deadline' : '$slaDeadline', new Date('9999-12-31T00:00:00Z')] },
-      _breached: { $cond: [{ $and: [{ $ne: [effective ? '$_status' : '$status', 'RESOLVED'] }, { $ne: [{ $ifNull: [effective ? '$_deadline' : '$slaDeadline', null] }, null] }, { $lt: [effective ? '$_deadline' : '$slaDeadline', now] }] }, 1, 0] } } },
+  const stages: PipelineStage[] = [
+    { $match: filter },
+    ...(effective ? effectiveWorkflowStages() : []),
+    {
+      $set: {
+        _priorityRank: priorityExpression(effective ? '$_priority' : '$urgencyLevel'),
+        _deadlineSort: { $ifNull: [effective ? '$_deadline' : '$slaDeadline', new Date('9999-12-31T00:00:00Z')] },
+        _breached: {
+          $cond: [
+            {
+              $and: [
+                { $not: [{ $in: [effective ? '$_status' : '$status', ['SOLVED', 'CLOSED', 'REJECTED']] }] },
+                { $ne: [{ $ifNull: [effective ? '$_deadline' : '$slaDeadline', null] }, null] },
+                { $lt: [effective ? '$_deadline' : '$slaDeadline', now] },
+              ],
+            },
+            1,
+            0,
+          ],
+        },
+      },
+    },
     { $match: effectiveFilter },
     { $facet: { rows: [{ $sort: sort }, { $skip: (page - 1) * limit }, { $limit: limit }, { $project: { _id: 1 } }], count: [{ $count: 'total' }] } },
   ];

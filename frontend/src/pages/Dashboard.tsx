@@ -1,45 +1,112 @@
-import { useState } from 'react';
-import { Link } from 'react-router-dom';
-import { ArrowRight, ArrowUpRight, Building2, Check, CheckCircle2, ChevronRight, CircleDot, ClipboardList, Clock3, Database, HardHat, Layers3, LockKeyhole, MapPin, Plus, RefreshCw, Search, ShieldCheck, Sparkles, UserRound, Users } from 'lucide-react';
+import { useState, type FormEvent } from 'react';
+import { Building2, RefreshCw, Search, ShieldCheck, Users } from 'lucide-react';
 import { TeamManagement } from '../components/TeamManagement';
-import { ErrorPanel, Spinner } from '../components/ui';
+import { ErrorPanel, Spinner, useToast } from '../components/ui';
 import { useAuth } from '../hooks/useAuth';
 import { useResource } from '../hooks/useResource';
+import { api } from '../services/api';
 import { roleLabel, type Summary } from '../types';
 
 export default function Dashboard() {
   const { user } = useAuth();
-  const resource = useResource<Summary>(`/${user!.role.toLowerCase()}/summary`, { pollMs: 3000 });
+  const toast = useToast();
+  const resource = useResource<Summary>('/admin/summary', { pollMs: 5000 });
   const [tab, setTab] = useState<'accounts' | 'departments'>('accounts');
   const [search, setSearch] = useState('');
-  const isAdmin = user!.role === 'ADMIN'; const isOfficer = user!.role === 'OFFICER';
+  const [csv, setCsv] = useState('');
+  const [importResult, setImportResult] = useState<{ updated: number; errors: string[] } | null>(null);
+
   const data = resource.data;
-  const greeting = isAdmin ? 'A stronger foundation for your city.' : isOfficer ? 'Good work starts with a clear purpose.' : 'Your city. Your voice.';
-  return <>
-    <div className="page-title"><div><span className="eyebrow muted">{isAdmin ? 'PLATFORM OVERVIEW' : isOfficer ? 'OFFICER OVERVIEW' : 'CITIZEN OVERVIEW'}</span><h1>Welcome, {user!.name.split(' ')[0]}<span className="title-period">.</span></h1><p>{greeting}</p></div><button className="btn btn-secondary btn-small" onClick={resource.refresh} disabled={resource.loading}><RefreshCw size={15} className={resource.loading ? 'spin' : ''} />Refresh</button></div>
-    {isAdmin && <TeamManagement />}
-    {resource.loading ? <Spinner label="Connecting to your workspace…" /> : resource.error ? <ErrorPanel message={resource.error} retry={resource.refresh} /> : data && <>
-      <div className="foundation-banner"><span className="banner-icon"><Layers3 size={22} /></span><div><strong>Manage the people responsible for each issue.</strong><p>Use the assignment desk to connect analyzed reports with field officers. {isAdmin ? 'Create officer accounts below and manage assignments from the assignment desk.' : isOfficer ? 'Assignments and resolution tools arrive in Phase 5.' : 'Issue reporting begins in Phase 2.'}</p></div><Link to="/admin/assignments">Open assignments <ArrowUpRight size={15} /></Link></div>
-      {isAdmin ? <div className="stats-grid">{[
-        { label: 'Citizen accounts', value: data.stats?.citizens, icon: Users, note: 'Registered in MongoDB', color: 'purple' },
-        { label: 'Field officers', value: data.stats?.officers, icon: HardHat, note: 'Configured officer profiles', color: 'blue' },
-        { label: 'Departments', value: data.stats?.departments, icon: Building2, note: 'Routing configuration ready', color: 'pink' },
-        { label: 'Administrators', value: data.stats?.admins, icon: ShieldCheck, note: 'Platform oversight', color: 'green' },
-      ].map(({ label, value, icon: Icon, note, color }) => <article className="stat-card" key={label}><div><span>{label}</span><span className={`stat-icon ${color}`}><Icon size={18} /></span></div><strong>{value ?? '—'}</strong><small>{note}</small></article>)}</div>
-        : <div className="identity-grid"><article className="stat-card"><div><span>Workspace access</span><span className="stat-icon purple"><UserRound size={18} /></span></div><strong className="text-stat">{roleLabel(user!.role)}</strong><small>Role verified by the server</small></article><article className="stat-card"><div><span>Account status</span><span className="stat-icon green"><ShieldCheck size={18} /></span></div><strong className="text-stat"><span className="status-dot" />Active</strong><small>{user!.isDemo ? 'Seeded demo account' : 'Registered citizen account'}</small></article><article className="stat-card"><div><span>{isOfficer ? 'Assigned department' : 'Prototype region'}</span><span className="stat-icon blue"><MapPin size={18} /></span></div><strong className="text-stat department-stat">{isOfficer ? data.officer?.departmentId?.name || 'Not assigned' : 'Faridabad'}</strong><small>{isOfficer ? data.officer?.designation || 'Contact an administrator' : 'Delhi NCR · Demo setting'}</small></article></div>}
-      <div className="dashboard-columns"><section className="panel workspace-panel">
-        {isAdmin ? <><div className="panel-heading"><div><span className="eyebrow muted">CONNECTED PEOPLE. CLEAR RESPONSIBILITIES.</span><h2>Workspace directory</h2></div><span className="data-label"><span />DATABASE</span></div><div className="directory-toolbar"><div className="tabs" role="tablist" aria-label="Directory view"><button role="tab" id="accounts-tab" aria-controls="directory-panel" aria-selected={tab === 'accounts'} onClick={() => setTab('accounts')}>Accounts</button><button role="tab" id="departments-tab" aria-controls="directory-panel" aria-selected={tab === 'departments'} onClick={() => setTab('departments')}>Departments</button></div><div className="search-input"><Search size={15} /><input aria-label="Search directory" placeholder="Search directory…" value={search} onChange={event => setSearch(event.target.value)} /></div></div>
-          <div id="directory-panel" role="tabpanel" aria-labelledby={`${tab}-tab`} className="directory-panel">{tab === 'accounts' ? <><div className="table-scroll"><table><thead><tr><th>MEMBER</th><th>ROLE</th><th>ACCOUNT</th></tr></thead><tbody>{data.users?.filter(account => `${account.name} ${account.email} ${account.role}`.toLowerCase().includes(search.toLowerCase())).map(account => <tr key={account.id}><td><div className="table-user"><span className="avatar small">{account.name.split(' ').map(part => part[0]).slice(0, 2).join('')}</span><span><strong>{account.name}</strong><small>{account.email}</small></span></div></td><td><span className={`role-badge ${account.role.toLowerCase()}`}>{roleLabel(account.role)}</span></td><td><span className="muted-text">{account.isDemo ? 'Demo' : 'Registered'}</span></td></tr>)}</tbody></table></div>{!data.users?.some(account => `${account.name} ${account.email} ${account.role}`.toLowerCase().includes(search.toLowerCase())) && <p className="empty-search">No accounts match your search.</p>}<div className="table-footer">Showing up to 20 most recently created accounts.</div></>
-            : <div className="department-list">{data.departments?.filter(department => `${department.name} ${department.categories.join(' ')}`.toLowerCase().includes(search.toLowerCase())).map(department => <div key={department._id}><span className="feature-icon"><Building2 size={18} /></span><span><strong>{department.name}</strong><small>{department.categories.join(' · ')}</small></span><ChevronRight size={15} /></div>)}{!data.departments?.some(department => `${department.name} ${department.categories.join(' ')}`.toLowerCase().includes(search.toLowerCase())) && <p className="empty-search">No departments match your search.</p>}</div>}</div></>
-          : <><div className="panel-heading"><div><span className="eyebrow muted">{isOfficer ? 'FROM ASSIGNMENT TO IMPACT' : 'SMALL ACTIONS. SHARED PROGRESS.'}</span><h2>{isOfficer ? 'Your future task workspace' : 'Every concern has a next step.'}</h2></div><span className="coming-tag">PHASE {isOfficer ? '5' : '2'}</span></div><div className="empty-workspace"><div className="empty-orbit"><div /><span>{isOfficer ? <HardHat size={31} /> : <MapPin size={31} />}</span><i className="orbit-spark"><Sparkles size={14} /></i></div><h3>{isOfficer ? 'Ready to make a difference.' : 'A better neighbourhood starts here.'}</h3><p>{isOfficer ? 'Your assigned issues, work notes, and before-and-after evidence will live here when field task management is introduced.' : 'Your account is ready. In Phase 2, you’ll be able to report a civic issue with photos and a location, then find it in your complaint list.'}</p><button className="btn btn-primary" disabled><Plus size={17} />{isOfficer ? 'Task queue · Phase 5' : 'Report new issue · Phase 2'}</button><Link to="/roadmap" className="text-link">See the development roadmap <ArrowRight size={15} /></Link></div><div className="workspace-steps">{(isOfficer ? ['Accept assignment', 'Record your work', 'Submit for review'] : ['Add the details', 'Pin the location', 'Follow the progress']).map((step, index) => <div key={step}><span>0{index + 1}</span>{step}</div>)}</div></>}
-        </section>
-        <aside className="dashboard-aside"><section className="panel readiness-panel"><div className="panel-heading"><h2>Platform readiness</h2><CircleDot size={18} /></div><div className="ready-row"><span className="ready-icon"><Database size={17} /></span><div><strong>MongoDB</strong><small>Workspace data connected</small></div><CheckCircle2 size={17} /></div><div className="ready-row"><span className="ready-icon"><LockKeyhole size={17} /></span><div><strong>Authentication</strong><small>Signed session active</small></div><CheckCircle2 size={17} /></div><div className="ready-row"><span className="ready-icon"><ShieldCheck size={17} /></span><div><strong>Role permissions</strong><small>{roleLabel(user!.role)} access verified</small></div><CheckCircle2 size={17} /></div><div className="readiness-footer"><span className="status-dot" />Verified with this page’s API request</div></section>
-          {isAdmin ? <section className="panel sla-panel"><div className="panel-heading"><h2>SLA configuration</h2><Clock3 size={17} /></div><p>Stored rules used to set complaint deadlines.</p>{data.slaRules?.map(rule => <div className="sla-rule" key={rule.priority}><span className={`priority-dot ${rule.priority.toLowerCase()}`} /><span>{rule.priority.charAt(0) + rule.priority.slice(1).toLowerCase()} priority</span><strong>{rule.hours} hours</strong></div>)}<small>Configure targets from SLA monitoring.</small></section>
-            : <section className="panel account-preview"><span className="eyebrow muted">YOUR PLACE IN THE PLATFORM</span><h2>{isOfficer ? 'Accountability, built in.' : 'Participation starts with trust.'}</h2><p>{isOfficer ? 'Officers will submit evidence for administrator verification. Final closure belongs to the verification workflow.' : 'Your account connects you to a clearer civic reporting journey. View your profile and session details.'}</p><Link to={`/${user!.role.toLowerCase()}/account`} className="text-link">View my account <ArrowUpRight size={15} /></Link></section>}
-          <div className="prototype-note"><ClipboardList size={17} /><p>Shared demo accounts and synthetic complaints are labelled. Create dedicated officer accounts for your team.</p></div>
-        </aside>
+
+  async function importMentors(e: FormEvent) {
+    e.preventDefault();
+    const res = await api<{ updated: number; errors: string[] }>('/admin/mentors/import', {
+      method: 'POST',
+      body: JSON.stringify({ csv }),
+    });
+    setImportResult(res);
+    toast(`Mapped ${res.updated} student(s) to mentors.`);
+  }
+
+  return (
+    <>
+      <div className="page-title">
+        <div>
+          <span className="eyebrow muted">UNIVERSITY DIRECTORY &amp; MENTOR MAPPING</span>
+          <h1>Users &amp; Mentors<span className="title-period">.</span></h1>
+          <p>Provision mentors, department staff, and admins, and bulk-map students to mentors.</p>
+        </div>
+        <button className="btn btn-secondary btn-small" onClick={resource.refresh} disabled={resource.loading}>
+          <RefreshCw size={15} className={resource.loading ? 'spin' : ''} />Refresh
+        </button>
       </div>
-      <div className="completion-strip"><span><Check size={15} />PHASE 9</span><p>Reporting, field work, verification, maps and in-app updates are connected.</p><Link to="/roadmap">View roadmap <ArrowRight size={15} /></Link></div>
-    </>}
-  </>;
+
+      {user?.role === 'ADMIN' && <TeamManagement />}
+
+      <section className="panel" style={{ padding: '1rem', marginBottom: '1rem' }}>
+        <h3>Bulk Import Student → Mentor Mapping (CSV)</h3>
+        <p className="muted" style={{ fontSize: '0.85rem', marginBottom: '0.5rem' }}>Paste CSV lines: <code>studentEmail,mentorEmail</code></p>
+        <form onSubmit={importMentors} style={{ display: 'grid', gap: '0.5rem' }}>
+          <textarea rows={3} value={csv} onChange={e => setCsv(e.target.value)} placeholder="student@manavratna.demo,mentor@manavratna.demo" required />
+          <button type="submit" className="btn btn-primary btn-small" style={{ justifySelf: 'start' }}>Import Mentor Mapping</button>
+        </form>
+        {importResult && (
+          <p style={{ marginTop: '0.5rem', fontSize: '0.85rem' }}>
+            Updated: <strong>{importResult.updated}</strong>. {importResult.errors.length > 0 && `Errors: ${importResult.errors.join('; ')}`}
+          </p>
+        )}
+      </section>
+
+      {resource.loading ? <Spinner label="Loading directory…" /> : resource.error ? <ErrorPanel message={resource.error} retry={resource.refresh} /> : data && (
+        <>
+          <div className="stats-grid">
+            {[
+              { label: 'Students', value: data.stats?.students, icon: Users, color: 'purple' },
+              { label: 'Faculty', value: data.stats?.faculty, icon: Users, color: 'blue' },
+              { label: 'Mentors', value: data.stats?.mentors, icon: ShieldCheck, color: 'green' },
+              { label: 'Departments', value: data.stats?.departments, icon: Building2, color: 'pink' },
+            ].map(({ label, value, icon: Icon, color }) => (
+              <article className="stat-card" key={label}>
+                <div><span>{label}</span><span className={`stat-icon ${color}`}><Icon size={18} /></span></div>
+                <strong>{value ?? '—'}</strong>
+              </article>
+            ))}
+          </div>
+
+          <section className="panel workspace-panel" style={{ marginTop: '1rem' }}>
+            <div className="directory-toolbar">
+              <div className="tabs">
+                <button className={tab === 'accounts' ? 'selected' : ''} onClick={() => setTab('accounts')}>Accounts</button>
+                <button className={tab === 'departments' ? 'selected' : ''} onClick={() => setTab('departments')}>Departments</button>
+              </div>
+              <div className="search-input"><Search size={15} /><input aria-label="Search directory" placeholder="Search…" value={search} onChange={e => setSearch(e.target.value)} /></div>
+            </div>
+
+            {tab === 'accounts' ? (
+              <div className="table-scroll">
+                <table>
+                  <thead><tr><th>MEMBER</th><th>ROLE</th><th>EMAIL</th></tr></thead>
+                  <tbody>
+                    {data.users?.filter(a => `${a.name} ${a.email} ${a.role}`.toLowerCase().includes(search.toLowerCase())).map(a => (
+                      <tr key={a.id}>
+                        <td><strong>{a.name}</strong></td>
+                        <td><span className={`role-badge ${a.role.toLowerCase()}`}>{roleLabel(a.role)}</span></td>
+                        <td>{a.email}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            ) : (
+              <div className="department-list">
+                {data.departments?.filter(d => d.name.toLowerCase().includes(search.toLowerCase())).map(d => (
+                  <div key={d._id}><Building2 size={18} /><strong>{d.name}</strong><small>{d.officeLocation || d.code}</small></div>
+                ))}
+              </div>
+            )}
+          </section>
+        </>
+      )}
+    </>
+  );
 }

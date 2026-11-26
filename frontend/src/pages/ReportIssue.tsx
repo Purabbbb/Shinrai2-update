@@ -1,114 +1,245 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
-import { ArrowLeft, ArrowRight, Camera, Check, CircleHelp, Crosshair, ImagePlus, Loader2, LockKeyhole, MapPin, Mic, Paperclip, Video, X } from 'lucide-react';
-import { LocationMap } from '../components/LocationMap';
+import { useEffect, useState, type FormEvent } from 'react';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { BookOpen, CheckCircle2, Loader2, Send, ShieldAlert } from 'lucide-react';
 import { useToast } from '../components/ui';
 import { useAuth } from '../hooks/useAuth';
-import { api, ApiError } from '../services/api';
-import { CATEGORIES, fileSize, type Complaint, type Coordinates, type ComplaintLocation } from '../types/complaints';
+import { api } from '../services/api';
+import type { CampusBlock, Complaint, IssueType } from '../types/complaints';
 
-function FilePreview({ file, remove }: { file: File; remove: () => void }) {
-  const [url, setUrl] = useState('');
-  const [failed, setFailed] = useState(false);
-  useEffect(() => { const next = URL.createObjectURL(file); setUrl(next); return () => URL.revokeObjectURL(next); }, [file]);
-  return <div className="upload-preview">{failed ? <div className="preview-failed">Preview unavailable</div> : file.type.startsWith('image/') ? <img src={url || undefined} alt={`Preview of ${file.name}`} onError={() => setFailed(true)} /> : <video src={url || undefined} controls preload="metadata" onError={() => setFailed(true)} />}<div><strong>{file.name}</strong><span>{fileSize(file.size)}</span></div><button type="button" className="remove-file" onClick={remove} aria-label={`Remove ${file.name}`}><X size={15} /></button></div>;
+interface SuggestedArticle {
+  _id: string;
+  title: string;
+  body: string;
+  issueGroup: string;
 }
 
 export default function ReportIssue() {
-  const { user } = useAuth(); const navigate = useNavigate(); const toast = useToast();
-  const [form, setForm] = useState({ title: '', description: '', category: '', label: '', latitude: '', longitude: '' });
-  const [source, setSource] = useState<ComplaintLocation['source']>('MANUAL');
-  const [accuracy, setAccuracy] = useState<number | null>(null);
-  const [images, setImages] = useState<File[]>([]); const [video, setVideo] = useState<File | null>(null);
-  const [error, setError] = useState(''); const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
-  const [locating, setLocating] = useState(false); const [locationMessage, setLocationMessage] = useState('');
-  const [submitting, setSubmitting] = useState(false); const [fileError, setFileError] = useState('');
-  const requestId = useRef(crypto.randomUUID()); const inFlight = useRef(false); const mounted = useRef(true);
-  useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
-  const latitude = form.latitude === '' ? NaN : Number(form.latitude); const longitude = form.longitude === '' ? NaN : Number(form.longitude);
-  const validLocation = Number.isFinite(latitude) && latitude >= -90 && latitude <= 90 && Number.isFinite(longitude) && longitude >= -180 && longitude <= 180;
-  function setPoint(point: Coordinates, origin: ComplaintLocation['source'], meters: number | null = null) {
-    setForm(current => ({ ...current, latitude: point.latitude.toFixed(6), longitude: point.longitude.toFixed(6) }));
-    setSource(origin); setAccuracy(meters); setFieldErrors(current => ({ ...current, 'location.latitude': '', 'location.longitude': '' }));
-  }
-  function locate() {
-    if (!navigator.geolocation) { setLocationMessage('Location is unavailable in this browser. Choose a location manually.'); return; }
-    setLocating(true); setLocationMessage('');
-    navigator.geolocation.getCurrentPosition(position => {
-      if (!mounted.current) return;
-      setPoint(position.coords, 'GPS', position.coords.accuracy); setLocating(false);
-      setLocationMessage(`Device location selected (accuracy approximately ${Math.round(position.coords.accuracy)} m). Check that this is where the issue is.`);
-    }, () => {
-      if (!mounted.current) return;
-      setLocating(false); setLocationMessage('Location permission unavailable. Please select the location manually on the map or enter coordinates.');
-    }, { enableHighAccuracy: true, timeout: 12000, maximumAge: 0 });
-  }
-  function addImages(files: File[]) {
-    setFileError('');
-    if (images.length + files.length > 3) { setFileError('You can attach up to 3 images. Remove one before adding another.'); return; }
-    if (files.some(file => !['image/jpeg', 'image/png', 'image/webp'].includes(file.type))) { setFileError('Choose JPEG, PNG, or WebP images.'); return; }
-    if (files.some(file => !file.size || file.size > 5 * 1024 * 1024)) { setFileError('Each image must be nonempty and 5 MB or smaller.'); return; }
-    setImages(current => [...current, ...files]);
-  }
-  function addVideo(file?: File) {
-    if (!file) return;
-    setFileError('');
-    if (!['video/mp4', 'video/webm'].includes(file.type) || !file.size || file.size > 20 * 1024 * 1024) { setFileError('Choose a nonempty MP4 or WebM video of 20 MB or less.'); return; }
-    setVideo(file);
-  }
-  async function submit(event: FormEvent) {
-    event.preventDefault(); if (inFlight.current) return;
-    const errors: Record<string, string> = {};
-    if (form.title.trim().length < 5) errors.title = 'Add a title of at least 5 characters.';
-    if (form.description.trim().length < 20) errors.description = 'Describe the issue in at least 20 characters.';
-    if (form.label.trim().length < 3) errors['location.label'] = 'Add a street, area, or nearby landmark.';
-    if (!validLocation) errors['location.latitude'] = 'Choose a valid location using GPS, the map, or latitude and longitude.';
-    setFieldErrors(errors); setError('');
-    if (Object.keys(errors).length) { document.getElementById(Object.keys(errors)[0] === 'location.label' ? 'issue-location' : Object.keys(errors)[0] === 'location.latitude' ? 'latitude' : `issue-${Object.keys(errors)[0]}`)?.focus(); return; }
-    const body = new FormData();
-    body.set('clientRequestId', requestId.current); body.set('title', form.title.trim()); body.set('description', form.description.trim()); body.set('category', form.category);
-    body.set('location', JSON.stringify({ label: form.label.trim(), latitude, longitude, source, accuracyMeters: accuracy }));
-    images.forEach(file => body.append('images', file)); if (video) body.append('video', video);
-    inFlight.current = true; setSubmitting(true);
-    try {
-      const result = await api<{ complaint: Complaint }>('/complaints', { method: 'POST', body, timeoutMs: 90000 });
-      toast(`Complaint #${result.complaint.complaintId} submitted successfully.`);
-      navigate(`/citizen/complaints/${result.complaint.complaintId}/analysis`, { replace: true, state: { submitted: true } });
-    } catch (failure) {
-      setError((failure as Error).message);
-      if (failure instanceof ApiError) setFieldErrors(Object.fromEntries(failure.errors.map(item => [item.field, item.message])));
-    } finally { inFlight.current = false; if (mounted.current) setSubmitting(false); }
-  }
-  const fieldError = (field: string) => fieldErrors[field] ? <span className="field-error" id={`error-${field}`}>{fieldErrors[field]}</span> : null;
-  return <>
-    <Link to="/citizen/complaints" className="back-link report-back"><ArrowLeft size={15} />Back to my complaints</Link>
-    <div className="page-title"><div><span className="eyebrow muted">A SMALL STEP TOWARD A BETTER COMMUNITY</span><h1>Report an issue<span className="title-period">.</span></h1><p>Bring the concern into focus. We’ll keep a clear record.</p></div><span className="secure-report"><LockKeyhole size={15} />Public report</span></div>
-    <form onSubmit={submit} noValidate className="report-layout" aria-label="Report a civic issue"><fieldset disabled={submitting} className="report-fields">
-      <section className="panel report-section"><div className="report-section-heading"><span>01</span><div><h2>Tell us what’s happening.</h2><p>A clear description helps others understand the issue.</p></div><Paperclip size={19} /></div><div className="report-section-body">
-        <div className="form-field"><label htmlFor="issue-title">Title <span>Required</span></label><input id="issue-title" value={form.title} onChange={event => setForm({ ...form, title: event.target.value })} placeholder="e.g. Large pothole near the Sector 21 market" maxLength={120} aria-invalid={!!fieldErrors.title} aria-describedby="error-title" required />{fieldError('title')}</div>
-        <div className="form-field"><label htmlFor="issue-description">Description <span>Required</span></label><textarea id="issue-description" value={form.description} onChange={event => setForm({ ...form, description: event.target.value })} placeholder="What is the issue? When did you notice it? Include details that would help someone find and understand it." maxLength={5000} rows={5} aria-invalid={!!fieldErrors.description} aria-describedby="error-description" required /><div className="field-bottom"><span>At least 20 characters. Be specific about what you observed.</span><span>{form.description.length}/5000</span></div>{fieldError('description')}</div>
-        <div className="form-field"><label htmlFor="issue-category">Category <span>Optional</span></label><select id="issue-category" value={form.category} onChange={event => setForm({ ...form, category: event.target.value })}><option value="">Not sure / leave uncategorized</option>{CATEGORIES.map(category => <option key={category}>{category}</option>)}</select><span className="field-help">Choose a category if you know it. Prototype text analysis will suggest a category and preserve your selection.</span>{fieldError('category')}</div>
-      </div></section>
-      <section className="panel report-section"><div className="report-section-heading"><span>02</span><div><h2>Add a little perspective.</h2><p>Photos and a short video can make the concern clearer.</p></div><Camera size={19} /></div><div className="report-section-body">
-        <label className="image-dropzone" onDragOver={event => { event.preventDefault(); }} onDrop={event => { event.preventDefault(); if (!submitting) addImages(Array.from(event.dataTransfer.files)); }}><input type="file" accept="image/jpeg,image/png,image/webp" multiple aria-label="Upload images" onChange={event => { addImages(Array.from(event.target.files || [])); event.target.value = ''; }} /><span className="feature-icon purple"><ImagePlus size={25} /></span><strong>Drop your photos here, or choose files</strong><span>JPEG, PNG, WebP · Up to 3 images · 5 MB each</span></label>
-        {images.length > 0 && <div className="image-previews">{images.map((file, index) => <FilePreview key={`${file.name}-${file.lastModified}-${index}`} file={file} remove={() => setImages(current => current.filter((_, i) => i !== index))} />)}</div>}
-        <div className="additional-evidence"><label className="video-upload"><Video size={19} /><div><strong>{video ? 'Replace video' : 'Add a video'}</strong><span>Optional · MP4 / WebM · 20 MB max</span></div><input type="file" accept="video/mp4,video/webm" aria-label="Upload video" onChange={event => { addVideo(event.target.files?.[0]); event.target.value = ''; }} /><ArrowRight size={16} /></label><div className="voice-placeholder"><Mic size={18} /><span>Voice notes</span><small>Planned</small></div></div>
-        {video && <FilePreview file={video} remove={() => setVideo(null)} />}
-        {fileError && <div className="form-error" role="alert">{fileError}</div>}
-      </div></section>
-      <section className="panel report-section"><div className="report-section-heading"><span>03</span><div><h2>Put the concern on the map.</h2><p>Choose the issue’s location, which may differ from where you are.</p></div><MapPin size={19} /></div><div className="report-section-body">
-        <div className="form-field"><label htmlFor="issue-location">Location / landmark <span>Required</span></label><input id="issue-location" value={form.label} onChange={event => setForm({ ...form, label: event.target.value })} placeholder="Street, sector, and a nearby landmark" maxLength={180} aria-invalid={!!fieldErrors['location.label']} aria-describedby="error-location.label" required />{fieldError('location.label')}</div>
-        <div className="location-actions"><button type="button" className="btn btn-secondary btn-small" disabled={locating} onClick={locate}>{locating ? <Loader2 className="spin" size={16} /> : <Crosshair size={16} />}{locating ? 'Finding location…' : 'Use my current location'}</button><span>Or choose location manually below</span></div>
-        {locationMessage && <p className="location-message" role="status">{locationMessage}</p>}
-        <LocationMap value={validLocation ? { latitude, longitude } : undefined} onSelect={point => { setPoint(point, 'MAP'); setLocationMessage('Map location selected. Check the landmark and coordinates before submitting.'); }} disabled={submitting} />
-        {!validLocation && <p className="field-help">The map starts in Faridabad. Select a pin or enter coordinates to confirm the actual location.</p>}
-        <div className="coordinates-fields"><div className="form-field"><label htmlFor="latitude">Latitude</label><input id="latitude" type="number" min="-90" max="90" step="any" value={form.latitude} placeholder="e.g. 28.4089" onChange={event => { setForm({ ...form, latitude: event.target.value }); setSource('MANUAL'); setAccuracy(null); }} aria-invalid={!!fieldErrors['location.latitude']} required /></div><div className="form-field"><label htmlFor="longitude">Longitude</label><input id="longitude" type="number" min="-180" max="180" step="any" value={form.longitude} placeholder="e.g. 77.3178" onChange={event => { setForm({ ...form, longitude: event.target.value }); setSource('MANUAL'); setAccuracy(null); }} aria-invalid={!!fieldErrors['location.longitude']} required /></div></div>{fieldError('location.latitude')}{fieldError('location.longitude')}
-        {validLocation && <p className="location-confirmed"><Check size={15} />Location selected {source === 'GPS' ? 'using GPS' : source === 'MAP' ? 'on the map' : 'using coordinates'}</p>}
-      </div></section>
-      {error && <div className="form-error submission-error" role="alert"><strong>Your report could not be confirmed.</strong><p>{error}</p><span>Your form and selected files are still here. You can retry safely.</span></div>}
-      <div className="report-submit"><div><LockKeyhole size={18} /><p>Submitting as <strong>{user!.name}</strong><span>Your name, location, description and original uploads are public.</span></p></div><button type="submit" className="btn btn-primary">{submitting ? <><Loader2 className="spin" size={17} />Saving complaint…</> : <>Submit issue <ArrowRight size={17} /></>}</button></div>
-    </fieldset><aside className="report-help"><section className="panel"><span className="feature-icon purple"><CircleHelp size={23} /></span><h2>A useful report makes a difference.</h2><ul><li><Check size={15} /><span>Describe one issue at a time.</span></li><li><Check size={15} /><span>Add a clear photo if you have one.</span></li><li><Check size={15} /><span>Pin the exact location and add a landmark.</span></li><li><Check size={15} /><span>Review your details before submitting.</span></li></ul><div className="report-receipt-note"><ClipboardIcon /><p>You’ll receive a complaint ID and a saved record that you can revisit anytime.</p></div></section><p className="prototype-note">Your report is saved first, then analyzed for issue type, urgency, department, and possible duplicates. An administrator assigns field work and verifies the submitted resolution.</p></aside></form>
-  </>;
-}
+  const { user } = useAuth();
+  const navigate = useNavigate();
+  const toast = useToast();
+  const [searchParams] = useSearchParams();
 
-function ClipboardIcon() { return <Paperclip size={18} />; }
+  const [issueTypes, setIssueTypes] = useState<IssueType[]>([]);
+  const [blocks, setBlocks] = useState<CampusBlock[]>([]);
+  const [selectedTypeId, setSelectedTypeId] = useState('');
+  const [title, setTitle] = useState(searchParams.get('title') || '');
+  const [description, setDescription] = useState('');
+  const [blockId, setBlockId] = useState('');
+  const [floor, setFloor] = useState('');
+  const [roomOrArea, setRoomOrArea] = useState('');
+  const [landmark, setLandmark] = useState('');
+  const [extraFields, setExtraFields] = useState<Record<string, string>>({});
+  const [images, setImages] = useState<File[]>([]);
+  const [suggestions, setSuggestions] = useState<SuggestedArticle[]>([]);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    void Promise.all([
+      api<{ issueTypes: IssueType[] }>('/issue-types'),
+      api<{ blocks: CampusBlock[] }>('/blocks'),
+    ]).then(([tRes, bRes]) => {
+      setIssueTypes(tRes.issueTypes);
+      setBlocks(bRes.blocks);
+      const preCategory = searchParams.get('category');
+      const matched = preCategory ? tRes.issueTypes.find(t => t.name === preCategory) : null;
+      if (matched) setSelectedTypeId(matched._id);
+      else if (tRes.issueTypes[0]) setSelectedTypeId(tRes.issueTypes[0]._id);
+    });
+  }, []);
+
+  const selectedType = issueTypes.find(t => t._id === selectedTypeId) || null;
+  const selectedBlock = blocks.find(b => b._id === blockId) || null;
+
+  // Solution-before-ticket: live KB search while typing
+  useEffect(() => {
+    const q = `${title} ${description}`.trim();
+    if (q.length < 4 && !selectedTypeId) {
+      setSuggestions([]);
+      return;
+    }
+    const timer = setTimeout(() => {
+      const params = new URLSearchParams();
+      if (q.length >= 3) params.set('q', q.slice(0, 200));
+      if (selectedTypeId) params.set('issueTypeId', selectedTypeId);
+      void api<{ articles: SuggestedArticle[] }>(`/knowledge/suggest?${params.toString()}`)
+        .then(res => setSuggestions(res.articles))
+        .catch(() => {});
+    }, 350);
+    return () => clearTimeout(timer);
+  }, [title, description, selectedTypeId]);
+
+  async function markSelfResolved(articleId: string) {
+    await api('/knowledge/self-resolved', {
+      method: 'POST',
+      body: JSON.stringify({ articleId, issueTypeId: selectedTypeId || null, queryText: title.slice(0, 200) }),
+    });
+    toast('Glad that solved your issue! Recorded as self-resolved.');
+    navigate(`/${(user?.role || 'student').toLowerCase()}/dashboard`);
+  }
+
+  async function submit(event: FormEvent) {
+    event.preventDefault();
+    setBusy(true);
+    setError('');
+    try {
+      const fd = new FormData();
+      fd.append('clientRequestId', crypto.randomUUID());
+      fd.append('title', title.trim());
+      fd.append('description', description.trim());
+      if (selectedTypeId) fd.append('issueTypeId', selectedTypeId);
+      if (selectedType) fd.append('category', selectedType.name);
+      fd.append('extraFields', JSON.stringify(extraFields));
+      fd.append('location', JSON.stringify({
+        blockId: blockId || null,
+        blockName: selectedBlock?.name || '',
+        floor,
+        roomOrArea,
+        landmark,
+      }));
+      images.slice(0, 3).forEach(file => fd.append('images', file));
+
+      const res = await api<{ complaint: Complaint }>('/complaints', { method: 'POST', body: fd });
+      toast(`Issue ${res.complaint.complaintId} submitted!`);
+      const roleBase = user?.role === 'FACULTY' || user?.role === 'MENTOR' ? 'faculty' : 'student';
+      navigate(`/${roleBase}/complaints/${res.complaint.complaintId}`);
+    } catch (err) {
+      setError((err as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const grouped = issueTypes.reduce<Record<string, IssueType[]>>((acc, t) => {
+    (acc[t.group] ||= []).push(t);
+    return acc;
+  }, {});
+
+  return (
+    <div style={{ maxWidth: '880px', display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+      <div>
+        <h1>Report a Campus Issue or Request</h1>
+        <p className="muted">
+          {user?.role === 'STUDENT'
+            ? 'Your issue goes to your assigned mentor first (confidential issues go directly to the designated authority).'
+            : 'Faculty issues route directly to the responsible department or Department Head.'}
+        </p>
+      </div>
+
+      {suggestions.length > 0 && (
+        <section className="panel" style={{ padding: '1rem', borderColor: '#0d9488', background: '#f0fdfa' }}>
+          <strong style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', color: '#0f766e' }}>
+            <BookOpen size={17} /> Did one of these Knowledge Base guides solve your problem?
+          </strong>
+          <div style={{ display: 'grid', gap: '0.6rem', marginTop: '0.65rem' }}>
+            {suggestions.map(a => (
+              <div key={a._id} style={{ background: '#fff', padding: '0.75rem', borderRadius: '8px', border: '1px solid #ccfbf1' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
+                  <strong>{a.title}</strong>
+                  <div style={{ display: 'flex', gap: '0.4rem' }}>
+                    <Link to={`/help?article=${a._id}`} className="btn btn-secondary btn-small">Read Guide</Link>
+                    <button type="button" className="btn btn-primary btn-small" onClick={() => void markSelfResolved(a._id)}>
+                      <CheckCircle2 size={14} /> Yes, solved!
+                    </button>
+                  </div>
+                </div>
+                <p className="muted" style={{ fontSize: '0.84rem', marginTop: '0.3rem' }}>{a.body.slice(0, 160)}…</p>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
+
+      <form onSubmit={submit} className="panel" style={{ padding: '1.25rem', display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+        <div className="form-field">
+          <label htmlFor="issue-type">Issue Type / Request Category</label>
+          <select id="issue-type" value={selectedTypeId} onChange={e => { setSelectedTypeId(e.target.value); setExtraFields({}); }} required>
+            {Object.entries(grouped).map(([grp, list]) => (
+              <optgroup key={grp} label={grp}>
+                {list.map(t => <option key={t._id} value={t._id}>{t.name}</option>)}
+              </optgroup>
+            ))}
+          </select>
+        </div>
+
+        {selectedType?.isConfidential && (
+          <div className="registration-note" style={{ background: '#fef2f2', borderColor: '#fecaca', color: '#991b1b' }}>
+            <ShieldAlert size={18} />
+            <p><strong>Confidential:</strong> This submission is hidden from the campus feed and visible only to you, the designated authority, and Administration.</p>
+          </div>
+        )}
+
+        {selectedType && selectedType.quickFixChecklist.length > 0 && (
+          <div style={{ background: '#f8fafc', padding: '0.85rem', borderRadius: '8px', border: '1px solid #e2e8f0' }}>
+            <strong style={{ fontSize: '0.9rem' }}>Quick-Fix Checklist (try before submitting):</strong>
+            <ul style={{ margin: '0.4rem 0 0 1.2rem', fontSize: '0.87rem' }}>
+              {selectedType.quickFixChecklist.map((step, i) => <li key={i}>{step}</li>)}
+            </ul>
+          </div>
+        )}
+
+        <div className="form-field">
+          <label htmlFor="title">Title</label>
+          <input id="title" value={title} onChange={e => setTitle(e.target.value)} placeholder="Short summary (e.g., AC not cooling in Room A-204)" minLength={5} maxLength={140} required />
+        </div>
+
+        <div className="form-field">
+          <label htmlFor="description">Description</label>
+          <textarea id="description" rows={4} value={description} onChange={e => setDescription(e.target.value)} placeholder="Provide details, error messages, or when the issue started..." minLength={15} maxLength={5000} required />
+        </div>
+
+        {selectedType && selectedType.extraFields.length > 0 && (
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '0.75rem' }}>
+            {selectedType.extraFields.map(field => (
+              <div key={field.key} className="form-field">
+                <label htmlFor={`ef-${field.key}`}>{field.label}{field.required ? ' *' : ''}</label>
+                {field.type === 'select' ? (
+                  <select id={`ef-${field.key}`} value={extraFields[field.key] || ''} onChange={e => setExtraFields({ ...extraFields, [field.key]: e.target.value })} required={field.required}>
+                    <option value="">Select…</option>
+                    {(field.options || []).map(opt => <option key={opt} value={opt}>{opt}</option>)}
+                  </select>
+                ) : (
+                  <input
+                    id={`ef-${field.key}`}
+                    value={extraFields[field.key] || ''}
+                    onChange={e => setExtraFields({ ...extraFields, [field.key]: e.target.value })}
+                    placeholder={field.placeholder || ''}
+                    required={field.required}
+                  />
+                )}
+              </div>
+            ))}
+          </div>
+        )}
+
+        <fieldset style={{ border: '1px solid #e2e8f0', borderRadius: '8px', padding: '0.85rem' }}>
+          <legend style={{ padding: '0 0.4rem', fontWeight: 600, fontSize: '0.9rem' }}>
+            Campus Location {selectedType?.locationRequired ? '(Required)' : '(Optional for online/ERP/ID requests)'}
+          </legend>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '0.65rem' }}>
+            <select value={blockId} onChange={e => { setBlockId(e.target.value); setFloor(''); }} required={!!selectedType?.locationRequired}>
+              <option value="">Select Block / Building</option>
+              {blocks.map(b => <option key={b._id} value={b._id}>{b.name}</option>)}
+            </select>
+            <select value={floor} onChange={e => setFloor(e.target.value)}>
+              <option value="">Floor (optional)</option>
+              {(selectedBlock?.floors || ['Ground Floor', '1st Floor', '2nd Floor', '3rd Floor']).map(f => <option key={f} value={f}>{f}</option>)}
+            </select>
+            <input value={roomOrArea} onChange={e => setRoomOrArea(e.target.value)} placeholder="Room / Lab / Area" />
+            <input value={landmark} onChange={e => setLandmark(e.target.value)} placeholder="Nearby landmark (optional)" />
+          </div>
+        </fieldset>
+
+        <div className="form-field">
+          <label htmlFor="evidence">Photos / Attachments (up to 3 images)</label>
+          <input id="evidence" type="file" accept="image/*" multiple onChange={e => setImages(Array.from(e.target.files || []))} />
+        </div>
+
+        {error && <div className="form-error" role="alert">{error}</div>}
+        <button type="submit" className="btn btn-primary" disabled={busy}>
+          {busy ? <><Loader2 size={17} className="spin" /> Submitting…</> : <><Send size={17} /> Submit Issue</>}
+        </button>
+      </form>
+    </div>
+  );
+}

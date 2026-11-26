@@ -1,91 +1,127 @@
 import mongoose from 'mongoose';
 import { createHash, randomUUID } from 'node:crypto';
-import { deflateSync } from 'node:zlib';
 import { Complaint, Counter } from '../models/complaint.js';
-import { Department, Officer, SlaRule, User } from '../models/index.js';
+import { CampusBlock, IssueType } from '../models/campus.js';
+import { Officer, User } from '../models/index.js';
 import { config } from '../config.js';
+import { universityConfig } from '../universityConfig.js';
 import { seedDemoData } from './seed.js';
-import { complaintNotices, deliverNotices, escalateOverdue } from './notifications.js';
-import { removeEvidence, storeEvidence, type EvidenceInput } from './evidence.js';
+import { complaintNotices, deliverNotices } from './notifications.js';
 
-function illustratedEvidence(after: boolean): EvidenceInput {
-  const width = 480, height = 270; const raw = Buffer.alloc(height * (width * 3 + 1));
-  const font: Record<string, string[]> = { D: ['11110','10001','10001','10001','11110'], E: ['11111','10000','11110','10000','11111'], M: ['10001','11011','10101','10001','10001'], O: ['01110','10001','10001','10001','01110'], B: ['11110','10001','11110','10001','11110'], F: ['11111','10000','11110','10000','10000'], R: ['11110','10001','11110','10100','10010'], A: ['01110','10001','11111','10001','10001'], T: ['11111','00100','00100','00100','00100'], ' ': ['00000','00000','00000','00000','00000'] };
-  for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) {
-    let color = y < 50 ? [35, 30, 51] : [75, 82, 94];
-    if (y > 135 && y < 145 && x % 65 < 40) color = [205, 192, 133];
-    if (!after && ((x - 250) ** 2 / 110 ** 2 + (y - 175) ** 2 / 48 ** 2 < 1)) color = [34, 39, 50];
-    if (after && x > 140 && x < 360 && y > 115 && y < 222) color = [88, 99, 111];
-    const offset = y * (width * 3 + 1) + 1 + x * 3; raw[offset] = color[0]!; raw[offset + 1] = color[1]!; raw[offset + 2] = color[2]!;
-  }
-  const label = after ? 'DEMO AFTER' : 'DEMO BEFORE';
-  [...label].forEach((letter, i) => font[letter]!.forEach((row, y) => [...row].forEach((pixel, x) => { if (pixel === '1') for (let dy = 0; dy < 4; dy++) for (let dx = 0; dx < 4; dx++) { const offset = (14 + y * 4 + dy) * (width * 3 + 1) + 1 + (15 + i * 24 + x * 4 + dx) * 3; raw[offset] = 227; raw[offset + 1] = 209; raw[offset + 2] = 248; } })));
-  function chunk(type: string, data: Buffer) { const content = Buffer.concat([Buffer.from(type), data]); let crc = 0xffffffff; for (const value of content) { crc ^= value; for (let bit = 0; bit < 8; bit++) crc = crc & 1 ? (crc >>> 1) ^ 0xedb88320 : crc >>> 1; } const size = Buffer.alloc(4); size.writeUInt32BE(data.length); const checksum = Buffer.alloc(4); checksum.writeUInt32BE((crc ^ 0xffffffff) >>> 0); return Buffer.concat([size, content, checksum]); }
-  const ihdr = Buffer.alloc(13); ihdr.writeUInt32BE(width); ihdr.writeUInt32BE(height, 4); ihdr[8] = 8; ihdr[9] = 2;
-  const data = Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk('IHDR', ihdr), chunk('IDAT', deflateSync(raw)), chunk('IEND', Buffer.alloc(0))]);
-  return { kind: 'image', originalName: after ? 'illustrated-demo-after.png' : 'illustrated-demo-before.png', mimeType: 'image/png', extension: 'png', data, hash: createHash('sha256').update(data).digest('hex') };
-}
-const concerns = [
-  ['Pothole', 'Deep pothole at the market entrance', 'A deep pothole on the busy road forces buses and cyclists to swerve near the market.'],
-  ['Garbage', 'Overflowing garbage near the community park', 'Garbage bags and rubbish have accumulated beside the park entrance and need collection.'],
-  ['Water Leakage', 'Water pipe leaking beside the footpath', 'A broken water pipe is leaking continuously and leaving a large puddle across the footpath.'],
-  ['Broken Streetlight', 'Streetlight not working on the school route', 'The street light is not working and the dark road is unsafe for children returning from school.'],
-  ['Drainage', 'Blocked drain causing waterlogging', 'A blocked drain has caused severe waterlogging near the residential crossing after rainfall.'],
-  ['Damaged Road', 'Damaged road outside the health centre', 'The damaged road has a rough surface and several cracks near the health centre entrance.'],
-  ['Pothole', 'Small pothole beside the service lane', 'A small pothole in the service lane has been growing over the last week and needs patching.'],
-  ['Garbage', 'Waste collection needed beside the market', 'Rubbish and overflowing garbage bins are obstructing the walkway behind the shopping area.'],
-  ['Accident', 'Reported collision at a busy intersection', 'A road accident and vehicle collision is blocking traffic at the busy intersection. Immediate inspection is needed.'],
-  ['Traffic Obstruction', 'Traffic obstruction outside the metro access', 'A fallen barricade is blocking the road and causing a traffic obstruction beside the metro access.'],
-  ['Other', 'Public bench requires inspection', 'The public bench at the community square has a loose support and requires maintenance inspection.'],
-] as const;
-const areas = [ ['Sector 21 market', 28.427, 77.306], ['Sector 15 community park', 28.397, 77.322], ['Old Faridabad crossing', 28.426, 77.321], ['NIT 3 intersection', 28.390, 77.289], ['Sector 16 school road', 28.408, 77.318], ['Bata Chowk metro approach', 28.386, 77.313], ['Ballabhgarh market', 28.339, 77.326], ['Surajkund road', 28.481, 77.283] ] as const;
+const sampleIssues = [
+  { typeName: 'ERP Portal / Password / Attendance / Marks', title: 'ERP portal login not working after password reset', desc: 'Tried resetting ERP password twice using university email but portal shows invalid session token.', block: 'ADM', status: 'PENDING_MENTOR', priority: 'MEDIUM' },
+  { typeName: 'ID Card Lost / Damaged / Reissue', title: 'Lost student ID card near Central Library', desc: 'My university ID card slipped out of my bag near the library entrance. Requesting reissue.', block: 'LIB', status: 'FORWARDED', priority: 'MEDIUM' },
+  { typeName: 'Fan / Light / AC / HVAC', title: 'Classroom AC not cooling in Room A-204', desc: 'The split AC in Academic Block A room 204 is blowing warm air since morning lectures.', block: 'BLK-A', status: 'IN_PROGRESS', priority: 'MEDIUM' },
+  { typeName: 'Wi-Fi / Network', title: 'Campus Wi-Fi disconnecting every 10 minutes in Lab Wing', desc: 'Wi-Fi signal drops repeatedly on 2nd floor Engineering Lab Wing during lab sessions.', block: 'ENG-W', status: 'ESCALATED', priority: 'HIGH' },
+  { typeName: 'Smart Board / Projector / AV', title: 'Smart board touch not responding in B-102', desc: 'Interactive panel turns on but touch input and HDMI audio are not working.', block: 'BLK-B', status: 'SOLVED', priority: 'HIGH', faculty: true },
+  { typeName: 'Washroom / Housekeeping / Water', title: 'Drinking water cooler tap leaking on 1st floor', desc: 'The RO water cooler near the 1st floor corridor has a continuously dripping tap.', block: 'BLK-A', status: 'CLOSED', priority: 'LOW' },
+  { typeName: 'Hostel / Mess / Warden', title: 'Hostel room ceiling fan making loud noise', desc: 'Ceiling fan in BH-1 Room 214 wobbles and makes loud grinding noise at medium speed.', block: 'BH-1', status: 'ACCEPTED', priority: 'MEDIUM' },
+  { typeName: 'Fee Payment / Receipt / Scholarship', title: 'Semester fee payment debited but receipt not generated', desc: 'Paid semester tuition fee via UPI yesterday; bank debited amount but ERP shows pending.', block: 'ADM', status: 'ESCALATED', priority: 'HIGH' },
+  { typeName: 'Exam Hall Ticket / Result / Marksheet', title: 'Hall ticket shows wrong elective subject code', desc: 'My mid-semester admit card lists CS-304 instead of CS-308.', block: 'ADM', status: 'FORWARDED', priority: 'HIGH' },
+  { typeName: 'Computer Lab Equipment', title: 'Three systems in Lab 2 failing to boot', desc: 'PC-08, PC-11, and PC-12 show boot device not found error.', block: 'ENG-W', status: 'IN_PROGRESS', priority: 'MEDIUM', faculty: true },
+  { typeName: 'Bonafide / Certificate / Transcript', title: 'Bonafide certificate needed for summer internship', desc: 'Need official bonafide letter addressed to internship coordinator by Friday.', block: 'ADM', status: 'SOLVED', priority: 'LOW' },
+  { typeName: 'Switch / Socket / Electrical', title: 'Power sockets not working on podium in A-105', desc: 'Faculty podium power strip has no supply; laptop charger not working.', block: 'BLK-A', status: 'CLOSED', priority: 'MEDIUM', faculty: true },
+  { typeName: 'Furniture / Door / Window / Civil', title: 'Broken window latch in Girls Hostel common room', desc: 'Window does not latch properly on 2nd floor common room.', block: 'GH-1', status: 'PENDING_MENTOR', priority: 'LOW' },
+  { typeName: 'Email / Workspace / LMS Login', title: 'LMS course materials not visible after enrollment', desc: 'Enrolled in Data Mining elective but LMS dashboard shows no courses.', block: 'BLK-A', status: 'RETURNED_TO_REPORTER', priority: 'MEDIUM' },
+  { typeName: 'Library / Canteen / Transport / Sports / Medical', title: 'Library book return not updated on portal', desc: 'Returned two reference books at counter 3 days ago, still showing issued.', block: 'LIB', status: 'CLOSED', priority: 'LOW' },
+  { typeName: 'Safety / Security / Fire Hazard', title: 'Exposed junction box near Cafeteria rear stairs', desc: 'Electrical junction box cover is open near the wet stair landing.', block: 'CAFE', status: 'ESCALATED', priority: 'HIGH' },
+  { typeName: 'ERP Portal / Password / Attendance / Marks', title: 'Attendance for Tuesday lab missing on ERP', desc: 'Attended full 2-hour DBMS lab session but ERP marks absent.', block: 'ENG-W', status: 'PENDING_MENTOR', priority: 'LOW' },
+  { typeName: 'Wi-Fi / Network', title: 'Weak Wi-Fi coverage in Central Library reading hall', desc: '2nd floor quiet reading zone has 1 bar signal and frequent timeouts.', block: 'LIB', status: 'FORWARDED', priority: 'MEDIUM' },
+  { typeName: 'Fan / Light / AC / HVAC', title: 'Two tube lights flickering in B-204', desc: 'Front row lights flicker continuously during afternoon classes.', block: 'BLK-B', status: 'ACCEPTED', priority: 'LOW' },
+  { typeName: 'Hostel / Mess / Warden', title: 'Water pressure low in BH-1 3rd floor washrooms', desc: 'Morning water supply pressure is very low on the 3rd floor wing.', block: 'BH-1', status: 'REOPENED', priority: 'MEDIUM' },
+  { typeName: 'ID Card Lost / Damaged / Reissue', title: 'Damaged magnetic strip on faculty ID card', desc: 'ID card no longer scans at library and lab access gates.', block: 'ADM', status: 'FORWARDED', priority: 'LOW', faculty: true },
+  { typeName: 'Washroom / Housekeeping / Water', title: 'Housekeeping needed in Engineering Wing 2nd floor', desc: 'Dustbins overflowing outside Lab 4 after workshop.', block: 'ENG-W', status: 'SOLVED', priority: 'LOW' },
+  { typeName: 'Other / General Query', title: 'Clarification on summer term registration dates', desc: 'Where can students view the summer term registration schedule?', block: 'ADM', status: 'CLOSED', priority: 'LOW' },
+  { typeName: 'Smart Board / Projector / AV', title: 'Podium microphone battery/receiver issue in A-301', desc: 'Wireless collar mic cuts out intermittently during lectures.', block: 'BLK-A', status: 'IN_PROGRESS', priority: 'MEDIUM', faculty: true },
+  { typeName: 'Academic Grievance / Counselling (Confidential)', title: 'Confidential academic counselling appointment request', desc: 'Requesting a confidential advising session regarding semester workload.', block: 'ADM', status: 'ESCALATED', priority: 'MEDIUM' },
+];
+
 let active: Promise<unknown> | null = null;
-export async function seedShowcase() { if (active) return active; active = createShowcase(); try { return await active; } finally { active = null; } }
+export async function seedShowcase() {
+  if (active) return active;
+  active = createShowcase();
+  try { return await active; } finally { active = null; }
+}
+
 async function createShowcase() {
-  if (!config.demoMode) throw new Error('Demo data is disabled outside DEMO_MODE.'); await seedDemoData(); await Promise.all([Complaint.init(), Counter.init()]);
-  const [citizens, departments, profiles, admin, rules] = await Promise.all([User.find({ isDemo: true, role: 'CITIZEN' }).sort({ email: 1 }), Department.find(), Officer.find({ active: true }).populate('userId', 'name'), User.findOne({ isDemo: true, role: 'ADMIN' }), SlaRule.find()]);
-  if (!admin || citizens.length < 10) throw new Error('Seed the demo roles before loading the showcase.');
+  if (!config.demoMode) throw new Error('Demo data is disabled outside DEMO_MODE.');
+  await seedDemoData();
+  await Promise.all([Complaint.init(), Counter.init()]);
+
+  const [students, faculty, issueTypes, blocks, profiles, admin] = await Promise.all([
+    User.find({ isDemo: true, role: 'STUDENT' }).sort({ email: 1 }),
+    User.findOne({ isDemo: true, role: 'FACULTY' }),
+    IssueType.find({ active: true }),
+    CampusBlock.find({ active: true }),
+    Officer.find({ active: true }).populate('userId', 'name'),
+    User.findOne({ isDemo: true, role: 'ADMIN' }),
+  ]);
+  if (!admin || !students.length || !issueTypes.length) throw new Error('Seed base demo roles and issue types first.');
+
   let created = 0;
-  for (let index = 0; index < 30; index++) {
-    const demoKey = `phase9-showcase:${index}`; if (await Complaint.exists({ demoKey })) continue;
-    const concern = concerns[index % concerns.length]!; const area = areas[index % areas.length]!; const citizen = citizens[index % citizens.length]!;
-    const createdAt = new Date(Date.now() - (index % 5 === 0 ? 2 : (index + 1) * 20) * 3600000); const title = concern[1]; const description = `${concern[2]} This is a synthetic SHINRAI capstone demonstration record, not a real civic report.`;
-    async function infer(endpoint: string, body: unknown) { const response = await fetch(`${config.aiServiceUrl}${endpoint}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal: AbortSignal.timeout(10000) }); if (!response.ok) throw new Error('Start the local AI service before loading the showcase.'); return response.json(); }
-    const classification = await infer('/classify', { title, description, hint: concern[0] });
-    const urgency = await infer('/urgency', { category: classification.category, text: `${title} ${description}`, nearbyCount: 0, similarCount: 0 });
-    const department = departments.find(item => item.categories.includes(classification.category)); const profile = profiles.find(item => item.departmentId.equals(department?._id));
-    const cycle = ['AI_ANALYZED', 'ASSIGNED', 'OFFICER_ACCEPTED', 'IN_PROGRESS', 'VERIFICATION_PENDING', 'RESOLVED', 'AI_ANALYZED'];
-    const parent = index >= 27 ? await Complaint.findOne({ demoKey: `phase9-showcase:${[0, 5, 12][index - 27]}` }) : null;
-    const status = parent ? 'AI_ANALYZED' : profile ? cycle[index % cycle.length]! : 'AI_ANALYZED'; const assigned = !['AI_ANALYZED', 'SUBMITTED'].includes(status);
+  for (let i = 0; i < sampleIssues.length; i++) {
+    const demoKey = `campus-showcase:${i}`;
+    if (await Complaint.exists({ demoKey })) continue;
+    const item = sampleIssues[i]!;
+    const reporter = item.faculty && faculty ? faculty : students[i % students.length]!;
+    const issueType = issueTypes.find(t => t.name === item.typeName) || issueTypes[0]!;
+    const block = blocks.find(b => b.code === item.block) || blocks[0]!;
+    const profile = profiles.find(p => p.departmentId.equals(issueType.defaultDepartmentId));
+    const staffUser = profile?.userId as unknown as { _id: mongoose.Types.ObjectId; name: string } | undefined;
+
     const counter = await Counter.findOneAndUpdate({ _id: 'complaints' }, { $inc: { value: 1 } }, { upsert: true, new: true, setDefaultsOnInsert: false });
-    const id = new mongoose.Types.ObjectId(); const complaintId = `SHN-${1000 + counter!.value}`;
-    const stored = assigned && status !== 'ASSIGNED' ? await storeEvidence([illustratedEvidence(false), ...(['VERIFICATION_PENDING', 'RESOLVED'].includes(status) ? [illustratedEvidence(true)] : [])]) : [];
-    const officerUser = profile?.userId as unknown as { _id: mongoose.Types.ObjectId; name: string };
-    const workAt = new Date(+createdAt + 20 * 60000), reviewedAt = new Date(+createdAt + (index % 2 ? 1 : 30) * 3600000);
-    const deadline = new Date(+createdAt + (rules.find(rule => rule.priority === urgency.level)?.hours || 24) * 3600000);
-    const evidence = stored.map((file, i) => ({ _id: new mongoose.Types.ObjectId(), ...file, stage: i ? 'AFTER' : 'BEFORE', uploadedBy: officerUser._id, createdAt: workAt }));
-    const resolution = ['VERIFICATION_PENDING', 'RESOLVED'].includes(status) ? { notes: 'Synthetic demo: the field repair was recorded and illustrated before/after evidence supplied for the demonstration.', submittedAt: workAt, submittedBy: officerUser._id } : null;
-    const events = [{ type: 'SUBMITTED', message: 'Synthetic demonstration report created. This is not a real incident.', actorId: citizen._id, createdAt }, { type: 'AI_ANALYZED', message: `Prototype text rules identified ${classification.category}.`, actorId: citizen._id, createdAt: new Date(+createdAt + 1000) }];
-    if (assigned) events.push({ type: 'ASSIGNED', message: `Demo assignment to ${officerUser.name}.`, actorId: admin._id, createdAt: new Date(+createdAt + 60000) });
-    if (assigned && status !== 'ASSIGNED') events.push({ type: 'OFFICER_ACCEPTED', message: 'Demo field assignment accepted.', actorId: officerUser._id, createdAt: new Date(+createdAt + 120000) });
-    if (['IN_PROGRESS', 'VERIFICATION_PENDING', 'RESOLVED'].includes(status)) events.push({ type: 'IN_PROGRESS', message: 'Synthetic work progress recorded for the demo.', actorId: officerUser._id, createdAt: workAt });
-    if (resolution) events.push({ type: 'RESOLUTION_SUBMITTED', message: 'Synthetic evidence submitted for administrator review.', actorId: officerUser._id, createdAt: workAt });
-    if (status === 'RESOLVED') events.push({ type: 'RESOLUTION_VERIFIED', message: 'Synthetic demonstration resolution verified by the demo administrator.', actorId: admin._id, createdAt: reviewedAt });
-    try {
-      await Complaint.create({ _id: id, demoKey, complaintId, citizenId: citizen._id, clientRequestId: randomUUID(), requestHash: createHash('sha256').update(demoKey).digest('hex'), title, description,
-        category: classification.category, reportedCategory: concern[0], status, createdAt: parent ? new Date(Math.max(+parent.createdAt + 1000, +createdAt)) : createdAt,
-        location: { label: `${area[0]}, Faridabad`, source: 'MANUAL', point: { type: 'Point', coordinates: [area[2] + (index % 3) * .0005, area[1] + (index % 2) * .0004] } },
-        analysisState: 'COMPLETE', analysisStage: 'COMPLETE', analyzedAt: new Date(+createdAt + 1000), aiAnalysis: { ...classification, urgency, duplicateMethod: 'weighted_token_cosine', duplicateSettings: { radiusMeters: 250, threshold: .64, lookbackDays: 90 }, nearbyCount: 0, similarCount: 0, candidates: [] },
-        urgencyLevel: urgency.level, urgencyScore: urgency.score, departmentId: department?._id, departmentName: department?.name, slaDeadline: deadline,
-        officerId: assigned ? profile!._id : null, officerName: assigned ? officerUser.name : null, assignedAt: assigned ? new Date(+createdAt + 60000) : null,
-        ...(parent ? { title: parent.title, description: parent.description, category: parent.category, location: parent.location, aiAnalysis: parent.aiAnalysis, urgencyLevel: parent.urgencyLevel, urgencyScore: parent.urgencyScore, departmentId: parent.departmentId, departmentName: parent.departmentName, slaDeadline: parent.slaDeadline } : {}),
-        workEvidence: evidence, resolution, parentComplaintId: parent?._id || null, events,
-        resolvedAt: status === 'RESOLVED' ? reviewedAt : null,
-        resolutionReviews: status === 'RESOLVED' ? [{ decision: 'VERIFIED', notes: 'Synthetic demonstration only: the illustrated repair record was approved.', reviewedAt, reviewedBy: admin._id, reviewerName: admin.name, submission: resolution, evidence }] : [],
-        notificationOutbox: await complaintNotices({ _id: id, complaintId, citizenId: citizen._id, officerId: assigned ? profile!._id : null }, [status === 'RESOLVED' ? 'RESOLUTION_VERIFIED' : status === 'VERIFICATION_PENDING' ? 'RESOLUTION_SUBMITTED' : 'SUBMITTED']),
-      }); created++;
-    } catch (error) { await removeEvidence(stored); if ((error as { code?: number }).code !== 11000) throw error; }
+    const id = new mongoose.Types.ObjectId();
+    const complaintId = `${universityConfig.issuePrefix}-${1000 + counter!.value}`;
+    const createdAt = new Date(Date.now() - (i + 1) * 6 * 3600000);
+    const slaDeadline = new Date(createdAt.getTime() + issueType.slaHours * 3600000);
+    const isResolved = ['SOLVED', 'CLOSED'].includes(item.status);
+    const isEscalated = ['ESCALATED', 'REOPENED'].includes(item.status);
+
+    await Complaint.create({
+      _id: id,
+      demoKey,
+      complaintId,
+      studentId: reporter._id,
+      reporterRole: reporter.role,
+      mentorId: reporter.role === 'STUDENT' && !issueType.isConfidential ? reporter.mentorId : null,
+      clientRequestId: randomUUID(),
+      requestHash: createHash('sha256').update(demoKey).digest('hex'),
+      title: item.title,
+      description: `${item.desc} [Sample campus data]`,
+      issueTypeId: issueType._id,
+      category: issueType.name,
+      reportedCategory: issueType.name,
+      issueGroup: issueType.group,
+      isConfidential: !!issueType.isConfidential,
+      status: item.status,
+      escalationLevel: isEscalated ? 1 : 0,
+      urgencyLevel: item.priority,
+      urgencyScore: item.priority === 'HIGH' ? 0.8 : item.priority === 'MEDIUM' ? 0.5 : 0.25,
+      departmentId: issueType.defaultDepartmentId,
+      departmentName: (await mongoose.model('Department').findById(issueType.defaultDepartmentId))?.name || 'General Helpdesk',
+      officerId: ['ACCEPTED', 'IN_PROGRESS', 'SOLVED', 'CLOSED'].includes(item.status) && profile ? profile._id : null,
+      officerName: ['ACCEPTED', 'IN_PROGRESS', 'SOLVED', 'CLOSED'].includes(item.status) && staffUser ? staffUser.name : null,
+      assignedAt: ['ACCEPTED', 'IN_PROGRESS', 'SOLVED', 'CLOSED'].includes(item.status) ? new Date(createdAt.getTime() + 3600000) : null,
+      location: {
+        blockId: block._id,
+        blockName: block.name,
+        floor: block.floors[0] || 'Ground Floor',
+        roomOrArea: '',
+        landmark: '',
+        label: block.name,
+      },
+      createdAt,
+      slaDeadline,
+      resolvedAt: isResolved ? new Date(createdAt.getTime() + 4 * 3600000) : null,
+      closedAt: item.status === 'CLOSED' ? new Date(createdAt.getTime() + 5 * 3600000) : null,
+      resolutionNotes: isResolved ? 'Sample resolution: verified and fixed by department staff.' : null,
+      resolvedByName: isResolved ? (staffUser?.name || admin.name) : null,
+      events: [{ type: 'SUBMITTED', message: 'Sample campus issue created.', actorId: reporter._id, actorRole: reporter.role, createdAt }],
+      notificationOutbox: await complaintNotices({ _id: id, complaintId, studentId: reporter._id, officerId: profile?._id || null }, ['SUBMITTED']),
+    });
+    created++;
   }
-  await escalateOverdue(); await deliverNotices(Complaint);
-  return { created, total: await Complaint.countDocuments({ demoKey: { $regex: '^phase9-showcase:' } }) };
+
+  await deliverNotices(Complaint);
+  return { created, total: await Complaint.countDocuments({ demoKey: { $regex: '^campus-showcase:' } }) };
 }

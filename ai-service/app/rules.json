@@ -1,15 +1,31 @@
 {
-  "version": "civic-rules-1.0",
+  "version": "manavratna-campus-rules-1.0",
   "baseUrgency": {
-    "Pothole": 0.28, "Damaged Road": 0.25, "Garbage": 0.18,
-    "Water Leakage": 0.25, "Broken Streetlight": 0.22, "Drainage": 0.25,
-    "Traffic Obstruction": 0.32, "Accident": 0.48, "Other": 0.12
+    "Switch / Socket / Electrical": 0.25,
+    "Fan / Light / AC / HVAC": 0.22,
+    "Furniture / Door / Window / Civil": 0.20,
+    "Smart Board / Projector / AV": 0.26,
+    "Wi-Fi / Network": 0.28,
+    "Computer Lab Equipment": 0.24,
+    "Email / Workspace / LMS Login": 0.26,
+    "ERP Portal / Password / Attendance / Marks": 0.30,
+    "Fee Payment / Receipt / Scholarship": 0.28,
+    "Exam Hall Ticket / Result / Marksheet": 0.36,
+    "ID Card Lost / Damaged / Reissue": 0.28,
+    "Bonafide / Certificate / Transcript": 0.20,
+    "Washroom / Housekeeping / Water": 0.28,
+    "Hostel / Mess / Warden": 0.28,
+    "Library / Canteen / Transport / Sports / Medical": 0.22,
+    "Harassment / Ragging (Confidential)": 0.65,
+    "Safety / Security / Fire Hazard": 0.60,
+    "Academic Grievance / Counselling (Confidential)": 0.45,
+    "Other / General Query": 0.14
   },
-  "safetyWeight": 0.18,
-  "severityWeight": 0.14,
+  "safetyWeight": 0.22,
+  "severityWeight": 0.16,
   "densityWeight": 0.08,
-  "similarReportsWeight": 0.1,
-  "accidentWeight": 0.24,
-  "mediumThreshold": 0.4,
-  "highThreshold": 0.7
+  "similarReportsWeight": 0.10,
+  "accidentWeight": 0.20,
+  "mediumThreshold": 0.40,
+  "highThreshold": 0.70
 }

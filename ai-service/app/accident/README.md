@@ -1,1 +1,0 @@
-Phase 8: uploaded-video processing using OpenCV, with a replaceable trained detector. A fallback must be labeled Prototype Detection and must not claim real accident detection confidence or emergency dispatch.
