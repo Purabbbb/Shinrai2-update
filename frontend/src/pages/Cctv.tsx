@@ -1,0 +1,45 @@
+import { useEffect, useRef, useState } from 'react';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { Camera, Film, Upload, RefreshCw } from 'lucide-react';
+import { api } from '../services/api';
+import { createTrafficDemo, extractFrames, type VideoSamples } from '../services/video';
+import { useResource } from '../hooks/useResource';
+import { ErrorPanel, Spinner } from '../components/ui';
+import { LocationMap } from '../components/LocationMap';
+import { formatDate } from '../types/complaints';
+import type { Incident } from '../types/cctv';
+export default function Cctv() {
+  const [params, setParams] = useSearchParams(); const resource = useResource<{ incidents: Incident[]; total: number; page: number; pages: number }>(`/cctv/incidents?${params}`, { pollMs: 10000 });
+  const [file, setFile] = useState<File | null>(null); const [preview, setPreview] = useState(''); const [samples, setSamples] = useState<VideoSamples | null>(null);
+  const [camera, setCamera] = useState(''); const [label, setLabel] = useState(''); const [latitude, setLatitude] = useState(''); const [longitude, setLongitude] = useState('');
+  const [recordedAt, setRecordedAt] = useState(() => new Date().toISOString().slice(0, 16)); const [busy, setBusy] = useState(''); const [progress, setProgress] = useState(0); const [error, setError] = useState('');
+  const request = useRef({ key: '', id: '' }); const fileToken = useRef(''); const controller = useRef<AbortController | null>(null); const navigate = useNavigate();
+  useEffect(() => () => controller.current?.abort(), []);
+  useEffect(() => { if (!file) { setPreview(''); return; } const url = URL.createObjectURL(file); setPreview(url); return () => URL.revokeObjectURL(url); }, [file]);
+  function choose(next: File | null) { controller.current?.abort(); setFile(next); setSamples(null); setProgress(0); setError(''); fileToken.current = crypto.randomUUID(); }
+  async function sample() { setBusy('Loading a synthetic sample…'); setError(''); try { choose(await createTrafficDemo()); setCamera('DEMO-CAM-21'); setLabel('Sector 21, Faridabad (synthetic sample)'); setLatitude('28.427'); setLongitude('77.306'); } catch (failure) { setError((failure as Error).message); } finally { setBusy(''); } }
+  async function submit() {
+    if (!file || busy) return; setError(''); controller.current = new AbortController();
+    try {
+      let extracted = samples; if (!extracted) { setBusy('Extracting video frames…'); extracted = await extractFrames(file, setProgress, controller.current.signal); setSamples(extracted); }
+      const fields = { cameraId: camera.trim(), location: { label: label.trim(), latitude: Number(latitude), longitude: Number(longitude) }, recordedAt: new Date(`${recordedAt}Z`).toISOString(), ...extracted };
+      const key = JSON.stringify([fileToken.current, fields]); if (request.current.key !== key) request.current = { key, id: crypto.randomUUID() };
+      const form = new FormData(); form.set('metadata', JSON.stringify({ ...fields, clientRequestId: request.current.id })); form.set('video', file);
+      setBusy('Saving video and queueing analysis…'); const response = await api<{ incident: Incident }>('/cctv/analyze', { method: 'POST', body: form, timeoutMs: 90000 }); navigate(`/admin/cctv/${response.incident.id}`);
+    } catch (failure) { setError((failure as Error).message); } finally { setBusy(''); }
+  }
+  return <><div className="page-title"><div><span className="eyebrow muted">PROTOTYPE DETECTION / HUMAN REVIEW</span><h1>A closer look at road safety.</h1><p>Screen a short traffic video, inspect motion candidates and record a reviewed outcome.</p></div><span className="prototype-pill">Prototype Detection</span></div>
+    <div className="cctv-layout"><section className="panel admin-panel cctv-upload"><div className="panel-heading"><h2>Upload a traffic clip</h2><Camera size={22} /></div><p className="work-help">MP4 or WebM · 1–60 seconds · Up to 20 MB. This prototype detects motion changes, not confirmed accidents.</p>
+      <form className="cctv-form" onSubmit={event => { event.preventDefault(); void submit(); }}><fieldset disabled={!!busy}><label>Video file<input aria-label="Traffic video" type="file" accept="video/mp4,video/webm" onChange={event => choose(event.target.files?.[0] || null)} /></label>{file && <p className="work-help">Selected: {file.name}</p>}{preview && <video className="cctv-preview" src={preview} controls preload="auto" />}
+        <button className="text-link" type="button" onClick={() => void sample()}><Film size={16} />Use synthetic traffic demo</button>
+        <div className="cctv-fields"><label>Camera ID<input aria-label="Camera ID" value={camera} onChange={event => setCamera(event.target.value)} minLength={2} maxLength={80} required placeholder="CAM-SECTOR-21" /></label><label>Recorded time (UTC)<input aria-label="Recorded time UTC" type="datetime-local" value={recordedAt} required onChange={event => setRecordedAt(event.target.value)} /></label></div>
+        <label>Location / landmark<input aria-label="Camera location" value={label} onChange={event => setLabel(event.target.value)} minLength={3} maxLength={180} required placeholder="Sector 21 intersection, Faridabad" /></label>
+        <div className="cctv-fields"><label>Latitude<input aria-label="Camera latitude" type="number" step="any" min={-90} max={90} required value={latitude} onChange={event => setLatitude(event.target.value)} /></label><label>Longitude<input aria-label="Camera longitude" type="number" step="any" min={-180} max={180} required value={longitude} onChange={event => setLongitude(event.target.value)} /></label></div>
+        <details><summary>Choose the camera location on a map</summary><LocationMap value={latitude && longitude ? { latitude: Number(latitude), longitude: Number(longitude) } : undefined} onSelect={point => { setLatitude(String(point.latitude)); setLongitude(String(point.longitude)); }} /></details>
+        <button className="btn btn-primary" disabled={!file || !!busy}><Upload size={17} />Analyze video</button></fieldset>
+        {busy && <div className="video-progress" role="status"><Spinner label={busy} />{busy.startsWith('Extracting') && <><progress value={progress} max={100} /><span>{progress}% of frames sampled</span></>}</div>}{error && <p className="work-error" role="alert">{error} Your file and entries are retained.</p>}
+      </form></section><aside className="cctv-guide"><section className="panel admin-panel"><span className="eyebrow muted">FROM FOOTAGE TO A REVIEWED RECORD</span><h2>Four deliberate steps.</h2><ol><li><strong>Extract frames</strong><span>Read real frames from your selected clip.</span></li><li><strong>Screen motion</strong><span>Highlight abrupt motion changes for inspection.</span></li><li><strong>Review the video</strong><span>Confirm an incident or dismiss a false positive.</span></li><li><strong>Notify in the app</strong><span>Send an alert to configured administrators and relevant officers.</span></li></ol></section><div className="work-review-note"><p>No trained accident model is installed. Motion scores are not accident probabilities. This workflow does not contact emergency services.</p></div></aside></div>
+    <section className="panel admin-panel cctv-library"><div className="panel-heading"><h2>Saved video reviews</h2><button className="text-link" onClick={resource.refresh}><RefreshCw size={14} />Refresh</button></div><select aria-label="Video review filter" value={params.get('view') || 'all'} onChange={event => setParams({ view: event.target.value })}>{[['all', 'All videos'], ['pending', 'Awaiting review'], ['confirmed', 'Confirmed incidents'], ['dismissed', 'Dismissed'], ['failed', 'Analysis failed']].map(([value, text]) => <option value={value} key={value}>{text}</option>)}</select>
+      {resource.error && <ErrorPanel message={resource.error} retry={resource.refresh} />}{resource.loading ? <Spinner /> : resource.data && <>{resource.data.incidents.length ? <div className="incident-cards">{resource.data.incidents.map(item => <Link key={item.id} to={`/admin/cctv/${item.id}`}><span><Camera size={19} />{item.review?.decision || item.state}</span><h3>{item.cameraId}</h3><p>{item.location.label}</p><small>{formatDate(item.recordedAt, true)} · {item.result?.events.length ?? '…'} motion candidates</small><b>Open video review →</b></Link>)}</div> : <div className="empty-workspace"><Camera size={30} /><h3>No video reviews yet.</h3><p>Upload a clip or use the clearly labelled synthetic demonstration.</p></div>}{resource.data.pages > 1 && <div className="work-pagination"><button className="btn btn-secondary btn-small" disabled={resource.data.page <= 1} onClick={() => setParams({ view: params.get('view') || 'all', page: String(resource.data!.page - 1) })}>Previous</button><span>Page {resource.data.page} of {resource.data.pages}</span><button className="btn btn-secondary btn-small" disabled={resource.data.page >= resource.data.pages} onClick={() => setParams({ view: params.get('view') || 'all', page: String(resource.data!.page + 1) })}>Next</button></div>}</>}
+    </section></>;
+}

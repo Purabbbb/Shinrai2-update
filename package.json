@@ -1,0 +1,36 @@
+{
+  "name": "shinrai",
+  "private": true,
+  "version": "0.1.0",
+  "description": "SHINRAI connected civic issue web prototype - Phases 1 to 9",
+  "workspaces": [
+    "frontend",
+    "backend"
+  ],
+  "engines": {
+    "node": ">=22.12.0"
+  },
+  "scripts": {
+    "dev": "node scripts/dev.mjs",
+    "dev:frontend": "npm run dev --workspace frontend",
+    "dev:backend": "npm run dev --workspace backend",
+    "seed": "npm run build --workspace backend && node backend/dist/seed.js",
+    "build": "npm run build --workspace backend && npm run build --workspace frontend",
+    "typecheck": "npm run typecheck --workspaces",
+    "test": "npm run build --workspace backend && node --experimental-strip-types --test --test-concurrency=1 backend/tests/auth.test.ts backend/tests/complaints.test.ts backend/tests/intelligence.test.ts backend/tests/work.test.ts backend/tests/admin.test.ts backend/tests/connected.test.ts backend/tests/resolution.test.ts backend/tests/community.test.ts backend/tests/staff.test.ts",
+    "test:ai": "python -m unittest discover -s ai-service/tests",
+    "test:password": "node --experimental-strip-types --test backend/tests/password.test.mjs",
+    "test:e2e": "playwright test",
+    "start": "npm run start --workspace backend",
+    "seed:demo": "npm run build --workspace backend && node backend/dist/seed-showcase.js",
+    "admin:create": "npm run build --workspace backend && node backend/dist/admin-create.js",
+    "render:film": "node scripts/render-brand-film.mjs",
+    "render:film:preview": "node scripts/render-brand-film.mjs --preview"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.55.1",
+    "mongodb-memory-server-core": "10.2.0",
+    "tsx": "4.20.5",
+    "typescript": "5.9.2"
+  }
+}

@@ -1,0 +1,87 @@
+import { test, expect } from '@playwright/test';
+import { randomUUID } from 'node:crypto';
+import { signInForm } from './helpers';
+const origin = 'http://localhost:5173';
+const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aD1sAAAAASUVORK5CYII=', 'base64');
+
+test('admin creates an Electricity officer who receives live intake, uses both workspaces, and resolves the assigned streetlight', async ({ browser }) => {
+  test.setTimeout(180000);
+  const admin = await browser.newContext(); const citizen = await browser.newContext(); const officer = await browser.newContext();
+  const errors: string[] = [];
+  try {
+    for (const context of [admin, citizen, officer]) {
+      await context.route('https://tile.openstreetmap.org/**', route => route.fulfill({ contentType: 'image/png', body: png }));
+      context.on('page', page => page.on('pageerror', error => errors.push(error.message)));
+    }
+    const registered = await citizen.request.post(origin + '/api/auth/register', { data: { name: 'Staff Workflow Citizen', email: `staff-browser-${randomUUID()}@example.com`, password: 'StaffCitizenPass42' } });
+    expect(registered.status()).toBe(201);
+    const saved = await citizen.request.post(origin + '/api/complaints', { data: { clientRequestId: randomUUID(), title: 'Staff workflow test broken streetlight', description: 'The streetlight bulb does not turn on at night, leaving the pedestrian crossing in the dark.', category: 'Broken Streetlight', location: { label: 'Synthetic staff workflow crossing', latitude: 22 + Math.random(), longitude: 78 + Math.random(), source: 'MANUAL' } } });
+    expect(saved.status()).toBe(201); const id = (await saved.json()).complaint.complaintId;
+    const ap = await admin.newPage(); await ap.goto(origin + '/community');
+    await ap.getByRole('link', { name: 'Admin login', exact: true }).click();
+    await expect(ap.getByRole('heading', { name: 'Administrator sign-in.' })).toBeVisible();
+    await expect(ap.getByRole('button', { name: /Continue as/ })).toHaveCount(0);
+    await signInForm(ap, 'admin'); await expect(ap).toHaveURL(origin + '/admin/dashboard');
+    await ap.locator('.staff-actions').getByRole('link', { name: 'Add officer', exact: true }).click();
+    const email = `electricity-officer-${randomUUID()}@example.com`; const password = 'ElectricalOfficerPass42'; const officerName = `Browser Electrical Inspector ${randomUUID().slice(0, 8)}`;
+    await ap.getByLabel('New officer name').fill(officerName);
+    await ap.getByLabel('New officer role').fill('Streetlight Maintenance Officer');
+    await ap.getByLabel('New officer email').fill(email); await ap.getByLabel('New officer password').fill(password);
+    await ap.getByLabel('New officer department').selectOption({ label: 'Electricity' });
+    await ap.getByRole('button', { name: 'Create officer', exact: true }).click();
+    await expect(ap.locator('.officer-created')).toContainText('Citizen and Officer workspaces');
+    await expect(ap.locator('.team-management tbody tr').filter({ hasText: email })).toContainText('Streetlight Maintenance Officer');
+    const op = await officer.newPage(); await op.goto(origin + '/login');
+    await op.getByLabel('Email address').fill(email); await op.getByLabel('Password', { exact: true }).fill(password); await op.getByRole('button', { name: 'Sign in to your workspace' }).click();
+    await expect(op).toHaveURL(origin + '/officer/dashboard'); await expect(op.locator('.officer-department')).toContainText('Electricity');
+    await op.getByLabel('Search report intake').fill(id); await op.getByRole('button', { name: 'Find report', exact: true }).click();
+    const intake = op.locator('.intake-card').filter({ hasText: id }); await expect(intake).toBeVisible({ timeout: 30000 });
+    await expect(intake).toContainText('Awaiting admin assignment');
+    expect((await officer.request.get(`${origin}/api/complaints/${id}`)).status()).toBe(404);
+    await intake.getByRole('link', { name: 'View public report' }).click(); await expect(op).toHaveURL(`${origin}/community/reports/${id}`);
+    await ap.goto(origin + '/admin/dashboard'); const board = ap.locator('.workflow-board');
+    await board.getByLabel('Search workflow complaints').fill(id); await board.getByRole('button', { name: 'Find complaint' }).click();
+    const assignment = board.locator('.assignment-card').filter({ hasText: id });
+    const option = assignment.locator('option').filter({ hasText: officerName }); await expect(option.first()).toBeAttached();
+    await assignment.getByLabel('Responsible officer').selectOption((await option.first().getAttribute('value'))!);
+    await assignment.getByRole('button', { name: 'Assign officer', exact: true }).click(); await expect(assignment).toHaveCount(0);
+    await op.goto(origin + '/officer/dashboard'); const task = op.locator('.task-card').filter({ hasText: id }); await expect(task).toBeVisible();
+    await op.getByRole('link', { name: 'Citizen workspace', exact: true }).click(); await expect(op).toHaveURL(origin + '/citizen/dashboard');
+    await expect(op.getByText('Your first report starts a conversation.')).toBeVisible();
+    await op.getByRole('link', { name: 'Report new issue', exact: true }).click();
+    await op.getByLabel('Title Required').fill('Personal officer report for a blocked drain');
+    await op.getByLabel('Description Required').fill('A drain near my home is blocked and wastewater is collecting outside the entrance.');
+    await op.getByLabel('Category Optional').selectOption('Drainage');
+    await op.getByLabel('Location / landmark Required').fill('Synthetic personal report landmark'); await op.getByLabel('Latitude', { exact: true }).fill('25.15'); await op.getByLabel('Longitude', { exact: true }).fill('79.75');
+    await op.getByRole('button', { name: 'Submit issue', exact: true }).click();
+    await expect(op).toHaveURL(/\/citizen\/complaints\/SHN-\d+\/analysis$/); await op.getByRole('link', { name: 'View saved complaint', exact: true }).click();
+    await expect(op.getByRole('heading', { name: 'Personal officer report for a blocked drain' })).toBeVisible();
+    await op.getByRole('link', { name: 'Officer workspace', exact: true }).click(); await expect(op).toHaveURL(origin + '/officer/dashboard');
+    await task.getByRole('link', { name: 'Open task' }).click();
+    await op.getByLabel('Resolution notes (optional)', { exact: true }).fill('Test workflow: replacement lamp installed and lighting checked.');
+    await op.getByRole('button', { name: 'Mark as resolved', exact: true }).click();
+    await expect(op.locator('.complaint-detail-title .complaint-status')).toHaveText('Resolved');
+    const cp = await citizen.newPage(); await cp.goto(origin + '/citizen/dashboard');
+    await expect(cp.locator('[data-notification-type="RESOLVED"]').filter({ hasText: id })).toContainText(officerName);
+    await op.goto(origin + '/officer/dashboard'); await op.setViewportSize({ width: 390, height: 844 });
+    await op.locator('.sidebar').evaluate(element => Promise.all(element.getAnimations().map(animation => animation.finished)));
+    expect(await op.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    await op.screenshot({ path: '.tools/screenshots/staff-workspace-mobile.png', fullPage: true });
+    // The second provisioning path keeps an existing citizen's login and saved report.
+    const originalCitizen = (await registered.json()).user;
+    await ap.goto(origin + '/admin/directory');
+    await ap.getByLabel('Officer account type').selectOption('EXISTING');
+    await expect(ap.getByLabel('New officer password')).toHaveCount(0);
+    await ap.getByLabel('New officer email').fill(originalCitizen.email);
+    await ap.getByLabel('New officer department').selectOption({ label: 'Electricity' });
+    await ap.getByRole('button', { name: 'Grant officer access' }).click();
+    await expect(ap.locator('.officer-created')).toContainText('keep their existing password');
+    expect((await citizen.request.get(origin + '/api/auth/me')).status()).toBe(401);
+    await citizen.clearCookies(); const promoted = await citizen.newPage(); await promoted.goto(origin + '/login');
+    await promoted.getByLabel('Email address').fill(originalCitizen.email); await promoted.getByLabel('Password', { exact: true }).fill('StaffCitizenPass42');
+    await promoted.getByRole('button', { name: 'Sign in to your workspace' }).click(); await expect(promoted).toHaveURL(origin + '/officer/dashboard');
+    await promoted.getByRole('link', { name: 'Citizen workspace', exact: true }).click();
+    await expect(promoted.locator('.complaint-card').filter({ hasText: id })).toContainText('Resolved');
+    expect(errors).toEqual([]);
+  } finally { await admin.close(); await citizen.close(); await officer.close(); }
+});

@@ -1,0 +1,26 @@
+"""Pairwise weighted token cosine similarity; no embedding model/download."""
+import math
+import re
+from collections import Counter
+from app.classifier.engine import normalize
+
+STOP = set('a an the is are was were be been being have has had this that these those it its there here to of at in on and or for from with by as my our your please report reported issue problem near outside inside since very also still after before'.split())
+SYNONYMS = {'rubbish': 'garbage', 'trash': 'garbage', 'waste': 'garbage', 'litter': 'garbage', 'leaking': 'leak', 'leakage': 'leak', 'leaks': 'leak', 'drainage': 'drain', 'drains': 'drain', 'blocked': 'block', 'blocking': 'block', 'obstructing': 'block', 'obstruction': 'block', 'potholes': 'pothole', 'roads': 'road', 'crashed': 'crash', 'collision': 'crash', 'streetlights': 'streetlight', 'lights': 'light', 'pipes': 'pipe', 'damaged': 'damage', 'broken': 'damage', 'overflowing': 'overflow'}
+
+def tokens(text):
+    text = normalize(text).replace('pot hole', 'pothole').replace('street light', 'streetlight')
+    return [SYNONYMS.get(word, word) for word in re.findall(r'[^\W_]+', text, re.UNICODE) if len(word) > 1 and word not in STOP and not word.isdigit()]
+
+def similarity(first, second):
+    a, b = tokens(first), tokens(second)
+    if len(set(a)) < 3 or len(set(b)) < 3:
+        return 0.0
+    def vector(words):
+        result = Counter(words)
+        return {key: 1 + math.log(value) for key, value in result.items()}
+    va, vb = vector(a), vector(b)
+    dot = sum(value * vb.get(key, 0) for key, value in va.items())
+    cosine = dot / (math.sqrt(sum(v * v for v in va.values())) * math.sqrt(sum(v * v for v in vb.values())))
+    ba, bb = set(zip(a, a[1:])), set(zip(b, b[1:]))
+    dice = 2 * len(ba & bb) / (len(ba) + len(bb)) if ba or bb else 0
+    return round(min(1, 0.85 * cosine + 0.15 * dice), 4)

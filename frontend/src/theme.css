@@ -1,0 +1,26 @@
+/* SHINRAI editorial design tokens. All application surfaces share this palette. */
+:root {
+  --canvas: #DECFB5;
+  --cream: #F0E7D5;
+  --beige: #D1BD9D;
+  --olive: #463E23;
+  --ink: #30220D;
+  --secondary: #604F32;
+  --terracotta: #884C22;
+  --earth: #A08864;
+  --paper: #F7F1E5;
+  --rule: rgba(48, 34, 13, .15);
+  --rule-strong: rgba(48, 34, 13, .35);
+  --wash: rgba(96, 79, 50, .065);
+  --inverse-rule: rgba(247, 241, 229, .25);
+  --olive-wash: #E5E2CE;
+  --clay-wash: #EFDDC9;
+  --scrim: rgba(48, 34, 13, .58);
+  --font-display: 'Cormorant Garamond', 'Baskerville Old Face', Georgia, serif;
+  --font-body: 'Inter', 'Segoe UI', sans-serif;
+  --radius-panel: 4px;
+  --radius-control: 8px;
+  --ease-editorial: cubic-bezier(.2, .65, .3, 1);
+  --space-section: clamp(48px, 7vw, 108px);
+  color-scheme: light;
+}

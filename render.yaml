@@ -1,0 +1,53 @@
+services:
+  - type: web
+    name: shinrai-api
+    runtime: docker
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    plan: starter
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: HOST
+        value: 0.0.0.0
+      - key: DEMO_MODE
+        value: "false"
+      - key: AI_SERVICE_URL
+        value: http://shinrai-ai:8000
+      - key: MONGODB_URI
+        sync: false
+      - key: JWT_SECRET
+        generateValue: true
+      - key: FRONTEND_ORIGIN
+        sync: false
+      - key: AI_SERVICE_URL
+        value: http://shinrai-ai:8000
+      - key: DEMO_MODE
+        value: "false"
+      - key: UPLOAD_DIR
+        value: /app/uploads
+    disk:
+      name: shinrai-uploads
+      mountPath: /app/uploads
+      sizeGB: 1
+  - type: pserv
+    name: shinrai-ai
+    runtime: docker
+    dockerfilePath: ./ai-service/Dockerfile
+    dockerContext: ./ai-service
+    plan: starter
+
+  - type: web
+    name: shinrai-frontend
+    runtime: static
+    rootDir: frontend
+    buildCommand: npm install --include=dev && npm run build
+    staticPublishPath: dist
+    envVars:
+      - key: VITE_API_ORIGIN
+        sync: false
+    routes:
+      - type: rewrite
+        source: /*
+        destination: /index.html

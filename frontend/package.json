@@ -1,0 +1,27 @@
+{
+  "name": "@shinrai/frontend",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "node --experimental-strip-types ../scripts/frontend.mjs dev",
+    "build": "tsc --noEmit && node --experimental-strip-types ../scripts/frontend.mjs build",
+    "typecheck": "tsc --noEmit",
+    "preview": "node --experimental-strip-types ../scripts/frontend.mjs preview"
+  },
+  "dependencies": {
+    "lucide-react": "0.383.0",
+    "react": "18.3.1",
+    "react-dom": "18.3.1",
+    "react-router-dom": "6.30.3"
+  },
+  "devDependencies": {
+    "@types/react": "18.3.28",
+    "@types/react-dom": "18.3.7",
+    "@vitejs/plugin-react": "4.7.0",
+    "autoprefixer": "10.4.21",
+    "postcss": "8.5.6",
+    "tailwindcss": "3.4.17",
+    "vite": "5.4.21"
+  }
+}

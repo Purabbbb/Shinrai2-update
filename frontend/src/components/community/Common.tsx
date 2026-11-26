@@ -1,0 +1,38 @@
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { ArrowUp, Check, MapPin, RefreshCw, Share2, ShieldCheck, X } from 'lucide-react';
+import { useAuth } from '../../hooks/useAuth';
+import { api } from '../../services/api';
+import type { CommunityAuthor } from '../../types/community';
+export function timeAgo(value: string) { const seconds = Math.max(0, Math.floor((Date.now() - +new Date(value)) / 1000)); if (seconds < 60) return 'Just now'; const minutes = Math.floor(seconds / 60); if (minutes < 60) return `${minutes}m ago`; const hours = Math.floor(minutes / 60); if (hours < 24) return `${hours}h ago`; const days = Math.floor(hours / 24); return days < 7 ? `${days}d ago` : new Date(value).toLocaleDateString(undefined, { day: 'numeric', month: 'short' }); }
+export function Avatar({ author, large = false }: { author: CommunityAuthor; large?: boolean }) { return <span className={`cm-avatar ${large ? 'cm-avatar-large' : ''}`} aria-hidden="true">{author.name.split(' ').filter(Boolean).slice(0, 2).map(word => word[0]).join('').toUpperCase()}</span>; }
+export function RoleBadge({ role }: { role: CommunityAuthor['role'] }) { return <span className={`cm-role ${role === 'CITIZEN' ? '' : 'cm-official'}`}>{role !== 'CITIZEN' && <ShieldCheck size={12} />}{role.charAt(0) + role.slice(1).toLowerCase()}</span>; }
+export function StatusChip({ status, high = false }: { status: string; high?: boolean }) { const resolved = status === 'RESOLVED'; const assigned = ['ASSIGNED', 'OFFICER_ACCEPTED'].includes(status); const progress = ['IN_PROGRESS', 'VERIFICATION_PENDING', 'RESOLUTION_SUBMITTED'].includes(status);
+  return <span className={`cm-chip ${high ? 'cm-high' : resolved ? 'cm-resolved' : assigned ? 'cm-assigned' : 'cm-pending'}`}><span />{high ? 'High priority' : resolved ? 'Resolved' : assigned ? 'Assigned' : progress ? 'In progress' : 'Pending'}</span>; }
+export function Sheet({ open, close, title, children }: { open: boolean; close: () => void; title: string; children: ReactNode }) { const dialog = useRef<HTMLDialogElement>(null);
+  useEffect(() => { const element = dialog.current; if (open && !element?.open) element?.showModal(); else if (!open && element?.open) element.close(); }, [open]);
+  return <dialog aria-label={title} className="cm-sheet" ref={dialog} onCancel={close} onClose={close} onClick={event => { if (event.target === event.currentTarget) close(); }}><div className="cm-sheet-inner"><span className="cm-sheet-handle" /><header><h2>{title}</h2><button className="cm-icon" onClick={close} aria-label="Close sheet"><X size={21} /></button></header>{children}</div></dialog>;
+}
+export function useCommunityAction() { const { user } = useAuth(); const navigate = useNavigate(); const location = useLocation(); return () => { if (user) return true; navigate('/login', { state: { from: location.pathname + location.search } }); return false; }; }
+export function LikeButton({ kind, id, liked, count, refresh, compact = false }: { kind: 'reports' | 'comments'; id: string; liked: boolean; count: number; refresh: () => void; compact?: boolean }) {
+  const ensure = useCommunityAction(); const [state, setState] = useState({ liked, count }); const [busy, setBusy] = useState(false); const [error, setError] = useState(''); const pending = useRef(false);
+  useEffect(() => { if (!pending.current) setState({ liked, count }); }, [liked, count]);
+  async function toggle() { if (pending.current || !ensure()) return; pending.current = true; setBusy(true); setError(''); const previous = state; const active = !state.liked; setState({ liked: active, count: state.count + (active ? 1 : -1) });
+    try { const result = await api<{ liked: boolean; likes: number }>(`/community/${kind}/${id}/like`, { method: 'POST', body: JSON.stringify({ active }) }); setState({ liked: result.liked, count: result.likes }); refresh(); }
+    catch (failure) { setState(previous); setError((failure as Error).message); } finally { pending.current = false; setBusy(false); }
+  }
+  return <span className="cm-like-wrap"><button className={`cm-engage ${state.liked ? 'is-liked' : ''} ${compact ? 'cm-compact' : ''}`} disabled={busy} aria-pressed={state.liked} aria-label={`${state.liked ? 'Remove upvote from' : 'Upvote'} ${kind === 'reports' ? 'report' : 'comment'}`} onClick={() => void toggle()}><ArrowUp size={compact ? 15 : 18} /><span>{state.count}</span>{!compact && <span className="cm-action-word">Upvote</span>}</button>{error && <span className="cm-inline-error" role="alert">{error}</span>}</span>;
+}
+export function ShareButton({ title, path }: { title: string; path: string }) { const [link, setLink] = useState(''); const [copied, setCopied] = useState(false);
+  async function share() { const url = new URL(path, window.location.origin).href; if (navigator.share) { try { await navigator.share({ title, url }); return; } catch (error) { if ((error as Error).name === 'AbortError') return; } } setLink(url); setCopied(false); }
+  return <><button className="cm-engage" onClick={() => void share()} aria-label="Share report"><Share2 size={18} /><span>Share</span></button><Sheet open={!!link} close={() => setLink('')} title="Share with your community"><p className="cm-muted">Anyone with this link can read the public report.</p><input aria-label="Public report link" readOnly value={link} onFocus={event => event.target.select()} /><button className="cm-button" onClick={async () => { try { await navigator.clipboard.writeText(link); setCopied(true); } catch { setCopied(false); } }}>{copied ? <><Check size={17} />Link copied</> : 'Copy link'}</button><small className="cm-muted">You can also select and copy the link above.</small></Sheet></>;
+}
+export function SkeletonFeed() { return <div className="cm-skeletons" role="status" aria-label="Loading community reports">{[0, 1, 2].map(value => <div className="cm-card cm-skeleton" key={value}><div /><span /><span /><section /></div>)}</div>; }
+export function CommunityError({ error, retry }: { error: string; retry?: () => void }) { return error ? <div className="cm-error" role="alert"><p>{error}</p>{retry && <button onClick={retry}><RefreshCw size={15} />Try again</button>}</div> : null; }
+export function EmptyCommunity({ title = 'A fresh start for your neighbourhood.', text = 'Be the first to share something that needs a little care.' }: { title?: string; text?: string }) { return <div className="cm-card cm-empty"><span className="cm-empty-icon"><MapPin size={26} /></span><h2>{title}</h2><p>{text}</p><Link className="cm-link" to="/community">Explore all reports</Link></div>; }
+export function Pagination({ page, pages, change }: { page: number; pages: number; change: (value: number) => void }) { return pages > 1 ? <div className="cm-pagination"><button className="cm-button cm-secondary" disabled={page <= 1} onClick={() => change(page - 1)}>Previous</button><span>{page} / {pages}</span><button className="cm-button cm-secondary" disabled={page >= pages} onClick={() => change(page + 1)}>Next</button></div> : null; }
+export function usePullRefresh(refresh: () => void) { const origin = useRef<number | null>(null); const [distance, setDistance] = useState(0); return { distance, handlers: {
+  onTouchStart: (event: React.TouchEvent) => { origin.current = window.scrollY <= 0 ? event.touches[0].clientY : null; },
+  onTouchMove: (event: React.TouchEvent) => { if (origin.current !== null) setDistance(Math.min(90, Math.max(0, (event.touches[0].clientY - origin.current) * .5))); },
+  onTouchEnd: () => { if (distance >= 65) refresh(); origin.current = null; setDistance(0); }, onTouchCancel: () => { origin.current = null; setDistance(0); },
+} }; }

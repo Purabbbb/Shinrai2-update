@@ -1,0 +1,15 @@
+{
+  "version": "civic-rules-1.0",
+  "baseUrgency": {
+    "Pothole": 0.28, "Damaged Road": 0.25, "Garbage": 0.18,
+    "Water Leakage": 0.25, "Broken Streetlight": 0.22, "Drainage": 0.25,
+    "Traffic Obstruction": 0.32, "Accident": 0.48, "Other": 0.12
+  },
+  "safetyWeight": 0.18,
+  "severityWeight": 0.14,
+  "densityWeight": 0.08,
+  "similarReportsWeight": 0.1,
+  "accidentWeight": 0.24,
+  "mediumThreshold": 0.4,
+  "highThreshold": 0.7
+}

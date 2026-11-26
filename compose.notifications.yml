@@ -1,0 +1,5 @@
+# Optional outbound access for configured notification gateways. No API port is published.
+# Use with compose.production.yml, never on its own.
+services:
+  web:
+    networks: [internal, edge]

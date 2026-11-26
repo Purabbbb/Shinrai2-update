@@ -1,0 +1,65 @@
+services:
+  web:
+    build: .
+    environment:
+      NODE_ENV: production
+      HOST: 0.0.0.0
+      PORT: 4000
+      MONGODB_URI: mongodb://mongodb:27017/shinrai
+      AI_SERVICE_URL: http://ai:8000
+      JWT_SECRET: ${JWT_SECRET:?Set a random secret of at least 32 characters}
+      FRONTEND_ORIGIN: https://${DOMAIN:?Set your public domain}
+      DEMO_MODE: ${DEMO_MODE:-false}
+      UPLOAD_DIR: /app/uploads
+      NOTIFICATION_EMAIL_WEBHOOK_URL: ${NOTIFICATION_EMAIL_WEBHOOK_URL:-}
+      NOTIFICATION_EMAIL_TOKEN: ${NOTIFICATION_EMAIL_TOKEN:-}
+      NOTIFICATION_SMS_WEBHOOK_URL: ${NOTIFICATION_SMS_WEBHOOK_URL:-}
+      NOTIFICATION_SMS_TOKEN: ${NOTIFICATION_SMS_TOKEN:-}
+      NOTIFICATION_WHATSAPP_WEBHOOK_URL: ${NOTIFICATION_WHATSAPP_WEBHOOK_URL:-}
+      NOTIFICATION_WHATSAPP_TOKEN: ${NOTIFICATION_WHATSAPP_TOKEN:-}
+    volumes:
+      - evidence:/app/uploads
+    depends_on:
+      mongodb:
+        condition: service_healthy
+      ai:
+        condition: service_healthy
+    restart: unless-stopped
+    networks: [internal]
+  ai:
+    build: ./ai-service
+    restart: unless-stopped
+    networks: [internal]
+  mongodb:
+    image: mongo:8.0.13
+    volumes: [database:/data/db]
+    healthcheck:
+      test: [CMD, mongosh, --quiet, --eval, "db.adminCommand('ping').ok"]
+      interval: 10s
+      timeout: 5s
+      retries: 8
+    restart: unless-stopped
+    networks: [internal]
+  proxy:
+    image: caddy:2-alpine
+    ports: ["80:80", "443:443"]
+    environment:
+      DOMAIN: ${DOMAIN:?Set your public domain}
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - certificates:/data
+      - proxy_config:/config
+    depends_on:
+      web:
+        condition: service_healthy
+    restart: unless-stopped
+    networks: [internal, edge]
+networks:
+  internal:
+    internal: true
+  edge: {}
+volumes:
+  database: {}
+  evidence: {}
+  certificates: {}
+  proxy_config: {}
