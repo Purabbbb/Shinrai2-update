@@ -126,19 +126,19 @@ try {
     ai.once('error', error => { console.error(`AI service failed: ${error.message}. Install ai-service/requirements.txt with Python.`); void stop(1); });
     ai.once('exit', code => { if (!stopping) { console.error(`AI service stopped (${code}). Install Python dependencies with: python -m pip install -r ai-service/requirements.txt`); if (!aiReady) void stop(code || 1); else console.error('Complaints remain available. Restart the launcher to restore local AI analysis.'); } });
     process.env.AI_SERVICE_URL = `http://127.0.0.1:${aiPort}`;
-    await waitForReady(`${process.env.AI_SERVICE_URL}/health`, 'AI service', async response => (await response.json()).service === 'shinrai-ai');
+    await waitForReady(`${process.env.AI_SERVICE_URL}/health`, 'AI service', async response => (await response.json()).service === 'manavratna-ai');
     aiReady = true;
   }
   console.log('Starting backend...');
   startNode([path.join(root, 'backend', 'dist', 'index.js')], 'Backend');
   await waitForReady(`${process.env.SHINRAI_API_TARGET}/api/health`, 'Backend', async response => {
     const health = await response.json();
-    return health.service === 'shinrai-api' && health.status === 'ok' && health.database === 'connected';
+    return health.service === 'manavratna-helpdesk-api' && health.status === 'ok' && health.database === 'connected';
   });
   console.log('Starting frontend...');
   startNode(['--experimental-strip-types', path.join(root, 'scripts', 'frontend.mjs'), 'serve'], 'Frontend');
-  await waitForReady('http://127.0.0.1:5173', 'Frontend', async response => (await response.text()).includes('SHINRAI'));
-  console.log('\nSHINRAI · Web prototype');
+  await waitForReady('http://127.0.0.1:5173', 'Frontend', async response => (await response.text()).includes('Manavratna'));
+  console.log('\nManavratna University · Campus Helpdesk');
   console.log('Open http://localhost:5173 — sign in with your account; administrators use /admin/login.');
   console.log('Press Ctrl+C to stop the web server, API, and local database.');
 } catch (error) {
