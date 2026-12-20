@@ -5,6 +5,10 @@ from app.settings import RULES
 def urgency(category, text, nearby_count, similar_count):
     text = normalize(text)
     safety = matches(text, r'\b(?:danger\w*|unsafe|fire|smoke|spark\w*|short\s*circuit|electric\s*shock|harass\w*|ragging|medical|emergency|urgent)\b')
+    water_leak = matches(text, r'\b(?:water|paani|pani|leak\w*|seepage|overflow\w*|flood\w*)\b|(?<![\w\u0900-\u097F])(?:पानी|लीक)(?![\w\u0900-\u097F])')
+    electrical_near = matches(text, r'\b(?:switch|socket|plug|wiring|wire|mcb|electric\w*|panel|power|bijli|taar)\b|(?<![\w\u0900-\u097F])(?:बिजली|स्विच|सॉकेट|तार)(?![\w\u0900-\u097F])')
+    if water_leak and electrical_near:
+        safety = list(dict.fromkeys([*safety, 'water near electrical equipment']))
     severity = matches(text, r'\b(?:broken|completely\s*down|not\s*working|severe|major|overflow\w*|flood\w*|exam\s*tomorrow|deadline|blocked)\b')
     accident = matches(text, r'\b(?:injur\w*|bleeding|fainted|unconscious|fire\s*hazard)\b')
     density_hints = matches(text, r'\b(?:exam|auditorium|lecture\s*hall|lab|hostel|library|main\s*gate|canteen)\b')

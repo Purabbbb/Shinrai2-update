@@ -1,26 +1,43 @@
-"""Pairwise weighted token cosine similarity for campus issues & Lost & Found."""
+"""Pairwise weighted token cosine similarity for campus issues & Lost & Found (English, Hinglish, Devanagari)."""
 import math
 import re
 from collections import Counter
 from app.classifier.engine import normalize
 
-STOP = set('a an the is are was were be been being have has had this that these those it its there here to of at in on and or for from with by as my our your please report reported issue problem near outside inside since very also still after before hai raha nahi'.split())
+STOP = set(
+    'a an the is are was were be been being have has had this that these those it its there here '
+    'to of at in on and or for from with by as my our your please report reported issue problem '
+    'near outside inside since very also still after before hai raha nahi mein ka ki ke ko se par '
+    'है हैं में का की के को से पर नहीं रहा रही हो गया गई गए'.split()
+)
 SYNONYMS = {
     'smartboard': 'smartboard', 'interactive': 'smartboard', 'panel': 'smartboard',
     'wifi': 'wifi', 'wi-fi': 'wifi', 'internet': 'wifi', 'network': 'wifi',
-    'erp': 'erp', 'portal': 'erp',
+    'वाईफाई': 'wifi', 'वाई-फाई': 'wifi', 'इंटरनेट': 'wifi', 'नेटवर्क': 'wifi',
+    'erp': 'erp', 'portal': 'erp', 'ईआरपी': 'erp', 'पोर्टल': 'erp',
     'idcard': 'idcard', 'identity': 'idcard',
     'washroom': 'washroom', 'toilet': 'washroom', 'restroom': 'washroom',
-    'leaking': 'leak', 'leakage': 'leak', 'leaks': 'leak',
-    'broken': 'damage', 'damaged': 'damage', 'tuta': 'damage',
-    'kho': 'lost', 'gaya': 'lost', 'missing': 'lost',
-    'mila': 'found',
+    'वॉशरूम': 'washroom', 'टॉयलेट': 'washroom', 'शौचालय': 'washroom',
+    'leaking': 'leak', 'leakage': 'leak', 'leaks': 'leak', 'लीक': 'leak',
+    'water': 'water', 'paani': 'water', 'pani': 'water', 'पानी': 'water',
+    'bijli': 'electricity', 'बिजली': 'electricity',
+    'broken': 'damage', 'damaged': 'damage', 'tuta': 'damage', 'toota': 'damage', 'टूटा': 'damage',
+    'block': 'block', 'ब्लॉक': 'block',
+    'kho': 'lost', 'gaya': 'lost', 'missing': 'lost', 'खो': 'lost', 'गुम': 'lost',
+    'mila': 'found', 'मिला': 'found',
 }
 
 
 def tokens(text):
-    text = normalize(text).replace('smart board', 'smartboard').replace('id card', 'idcard').replace('wi fi', 'wifi')
-    return [SYNONYMS.get(word, word) for word in re.findall(r'[^\W_]+', text, re.UNICODE) if len(word) > 1 and word not in STOP and not word.isdigit()]
+    text = (
+        normalize(text)
+        .replace('smart board', 'smartboard')
+        .replace('id card', 'idcard')
+        .replace('wi fi', 'wifi')
+        .replace('आईडी कार्ड', 'idcard')
+    )
+    raw = re.findall(r'[\w\u0900-\u097F]+', text, re.UNICODE)
+    return [SYNONYMS.get(word, word) for word in raw if len(word) > 1 and word not in STOP and not word.isdigit()]
 
 
 def similarity(first, second):

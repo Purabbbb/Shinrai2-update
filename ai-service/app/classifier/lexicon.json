@@ -1,0 +1,94 @@
+{
+  "version": "lexicon-1.0",
+  "categories": {
+    "Switch / Socket / Electrical": [
+      { "pattern": "\\b(?:switch|socket|plug|wiring|wire|mcb|power\\s*outage|power\\s*cut|voltage|breaker|extension\\s*board)\\b", "weight": 5 },
+      { "pattern": "\\b(?:bijli|light\\s*chali|current\\s*nahi|taar|tar|swich|soket)\\b", "weight": 5 },
+      { "pattern": "(?<![\\w\\u0900-\\u097F])(?:बिजली|स्विच|सॉकेट|तार|पावर\\s*कट|लाइट\\s*गई)(?![\\w\\u0900-\\u097F])", "weight": 5 },
+      { "pattern": "\\b(?:spark\\w*|short\\s*circuit|electric\\w*)\\b", "weight": 5 }
+    ],
+    "Fan / Light / AC / HVAC": [
+      { "pattern": "\\b(?:fan|ceiling\\s*fan|tube\\s*light|bulb|ac|a\\.c\\.|air\\s*condition\\w*|cooling|hvac|thermostat|ventilation|pankha|pankhaa)\\b", "weight": 5 },
+      { "pattern": "\\b(?:ac\\s*not\\s*working|ac\\s*not\\s*cooling|no\\s*cooling|hot\\s*classroom|garmi|garam)\\b", "weight": 6 },
+      { "pattern": "(?<![\\w\\u0900-\\u097F])(?:पंखा|एसी|कूलिंग|लाइट|ट्यूबलाइट|बल्ब)(?![\\w\\u0900-\\u097F])", "weight": 5 }
+    ],
+    "Furniture / Door / Window / Civil": [
+      { "pattern": "\\b(?:chair|table|desk|bench|seat|window|door|lock|latch|hinge|wall|ceiling|seepage|plaster|tile|tiles|railing|lift|elevator)\\b", "weight": 5 },
+      { "pattern": "\\b(?:kursi|darwaza|khidki|tuta|toota|toot\\s*gaya|tuti|broken\\s*(?:chair|bench|table|door|window))\\b", "weight": 5 },
+      { "pattern": "(?<![\\w\\u0900-\\u097F])(?:कुर्सी|दरवाजा|खिड़की|दीवार|छत|लिफ्ट|टूटा|टूटी)(?![\\w\\u0900-\\u097F])", "weight": 5 }
+    ],
+    "Smart Board / Projector / AV": [
+      { "pattern": "\\b(?:smart\\s*board|smartboard|interactive\\s*panel|projector|projecktor|speaker|mic|microphone|hdmi|vga|podium)\\b", "weight": 6 },
+      { "pattern": "\\b(?:audio\\s*visual|av\\s*system|screen\\s*not\\s*working|no\\s*signal|awaz\\s*nahi)\\b", "weight": 5 },
+      { "pattern": "\\bdisplay\\b", "weight": 5, "requiresContext": "\\b(?:projector|smart\\s*board|screen|monitor|hdmi|vga|panel|classroom|av|tv)\\b" },
+      { "pattern": "(?<![\\w\\u0900-\\u097F])(?:प्रोजेक्टर|स्मार्ट\\s*बोर्ड|माइक|स्पीकर|स्क्रीन)(?![\\w\\u0900-\\u097F])", "weight": 6 }
+    ],
+    "Wi-Fi / Network": [
+      { "pattern": "\\b(?:wi-?fi|wifi|wify|internet|intrenet|network|lan|ethernet|hotspot|router|bandwidth)\\b", "weight": 6 },
+      { "pattern": "\\b(?:wifi\\s*nahi\\s*chal\\s*raha|net\\s*slow|net\\s*nahi|no\\s*internet|disconnect\\w*|connectivity)\\b", "weight": 6 },
+      { "pattern": "(?<![\\w\\u0900-\\u097F])(?:वाईफाई|वाई-फाई|इंटरनेट|नेटवर्क|नेट\\s*नहीं|लैन)(?![\\w\\u0900-\\u097F])", "weight": 6 }
+    ],
+    "Computer Lab Equipment": [
+      { "pattern": "\\b(?:lab\\s*(?:pc|computer|system)|monitor|keyboard|mouse|printer|scanner|cpu|workstation|matlab|compiler|vs\\s*code)\\b", "weight": 5 },
+      { "pattern": "\\b(?:software\\s*not\\s*installed|boot\\s*error|pc\\s*not\\s*turning\\s*on|system\\s*hang)\\b", "weight": 5 },
+      { "pattern": "(?<![\\w\\u0900-\\u097F])(?:कंप्यूटर|लैब\\s*पीसी|कीबोर्ड|माउस|प्रिंटर|मॉनिटर)(?![\\w\\u0900-\\u097F])", "weight": 5 }
+    ],
+    "Email / Workspace / LMS Login": [
+      { "pattern": "\\b(?:google\\s*workspace|university\\s*email|official\\s*email|lms|moodle|classroom\\s*login|2fa|otp|outlook|gmail\\s*account)\\b", "weight": 6 },
+      { "pattern": "(?<![\\w\\u0900-\\u097F])(?:ईमेल|एलएमएस|लॉगिन|ओटीपी)(?![\\w\\u0900-\\u097F])", "weight": 6 }
+    ],
+    "ERP Portal / Password / Attendance / Marks": [
+      { "pattern": "\\b(?:erp|student\\s*portal|password\\s*reset|attendance|attendence|timetable|course\\s*registration|cgpa|sgpa)\\b", "weight": 6 },
+      { "pattern": "\\b(?:erp\\s*not\\s*opening|erp\\s*nahi\\s*khul|login\\s*problem|forgot\\s*password|attendance\\s*not\\s*updated)\\b", "weight": 6 },
+      { "pattern": "(?<![\\w\\u0900-\\u097F])(?:ईआरपी|पोर्टल|पासवर्ड|उपस्थिति|अटेंडेंस|टाइमटेबल)(?![\\w\\u0900-\\u097F])", "weight": 6 }
+    ],
+    "Fee Payment / Receipt / Scholarship": [
+      { "pattern": "\\b(?:fee|fees|feess|payment|receipt|challan|scholarship|refund|transaction|upi|tuition)\\b", "weight": 6 },
+      { "pattern": "\\b(?:fee\\s*not\\s*reflected|payment\\s*stuck|paise\\s*kat\\s*gaye|double\\s*deduction)\\b", "weight": 6 },
+      { "pattern": "(?<![\\w\\u0900-\\u097F])(?:फीस|शुल्क|रसीद|छात्रवृत्ति|पेमेंट|रिफंड)(?![\\w\\u0900-\\u097F])", "weight": 6 }
+    ],
+    "Exam Hall Ticket / Result / Marksheet": [
+      { "pattern": "\\b(?:hall\\s*ticket|admit\\s*card|marksheet|grade\\s*card|revaluation|recheck|date\\s*sheet|back\\s*paper)\\b", "weight": 6 },
+      { "pattern": "\\bresult\\b", "weight": 6, "requiresContext": "\\b(?:exam|semester|sem|marks|grade|marksheet|erp|portal|declared|cgpa|sgpa|revaluation|university)\\b" },
+      { "pattern": "(?<![\\w\\u0900-\\u097F])(?:परीक्षा|एडमिट\\s*कार्ड|हॉल\\s*टिकट|मार्कशीट|परिणाम|रिजल्ट)(?![\\w\\u0900-\\u097F])", "weight": 6 }
+    ],
+    "ID Card Lost / Damaged / Reissue": [
+      { "pattern": "\\b(?:id\\s*card|identity\\s*card|smart\\s*card|idcard)\\b", "weight": 6 },
+      { "pattern": "\\b(?:id\\s*card\\s*kho\\s*gaya|lost\\s*id|damaged\\s*id|reissue\\s*id|id\\s*kho\\s*gaya)\\b", "weight": 7 },
+      { "pattern": "(?<![\\w\\u0900-\\u097F])(?:आईडी\\s*कार्ड|पहचान\\s*पत्र|आईडी\\s*खो)(?![\\w\\u0900-\\u097F])", "weight": 7 }
+    ],
+    "Bonafide / Certificate / Transcript": [
+      { "pattern": "\\b(?:bonafide|bonafied|certificate|transcript|migration|character\\s*certificate|data\\s*correction|name\\s*correction|noc)\\b", "weight": 6 },
+      { "pattern": "(?<![\\w\\u0900-\\u097F])(?:बोनाफाइड|प्रमाण\\s*पत्र|सर्टिफिकेट|ट्रांसक्रिप्ट|माइग्रेशन)(?![\\w\\u0900-\\u097F])", "weight": 6 }
+    ],
+    "Washroom / Housekeeping / Water": [
+      { "pattern": "\\b(?:washroom|toilet|restroom|flush|tap|dustbin|cleaning|housekeeping|sweeping|drain|clogged|stink|smell)\\b", "weight": 5 },
+      { "pattern": "\\b(?:drinking\\s*water|ro\\s*water|water\\s*cooler|water\\s*leak\\w*|leakage|paani|pani|pani\\s*bhar\\s*gaya|paani\\s*leak|ganda|dirty)\\b", "weight": 6 },
+      { "pattern": "(?<![\\w\\u0900-\\u097F])(?:वॉशरूम|शौचालय|टॉयलेट|पानी|लीक|सफाई|गंदा|कचरा|डस्टबिन)(?![\\w\\u0900-\\u097F])", "weight": 6 }
+    ],
+    "Hostel / Mess / Warden": [
+      { "pattern": "\\b(?:hostel|hostle|mess|food\\s*quality|laundry|warden|hostel\\s*room|canteen\\s*mess|breakfast|lunch|dinner|roti|dal)\\b", "weight": 6 },
+      { "pattern": "\\b(?:khana|mess\\s*food|hostel\\s*mein)\\b", "weight": 5 },
+      { "pattern": "(?<![\\w\\u0900-\\u097F])(?:हॉस्टल|छात्रावास|मेस|वार्डन|खाना|भोजन|कपड़े\\s*धोना)(?![\\w\\u0900-\\u097F])", "weight": 6 }
+    ],
+    "Library / Canteen / Transport / Sports / Medical": [
+      { "pattern": "\\b(?:library|libary|book\\s*issue|canteen|cafeteria|bus|shuttle|transport|parking|sports|gym|medical|first\\s*aid|infirmary|dispensary)\\b", "weight": 5 },
+      { "pattern": "(?<![\\w\\u0900-\\u097F])(?:लाइब्रेरी|पुस्तकालय|कैंटीन|बस|परिवहन|पार्किंग|खेल|जिम|मेडिकल)(?![\\w\\u0900-\\u097F])", "weight": 5 }
+    ],
+    "Harassment / Ragging (Confidential)": [
+      { "pattern": "\\b(?:harass\\w*|harras\\w*|ragging|raging|bully\\w*|stalk\\w*|threat\\w*|abuse|misconduct|chhedkhani|zabardasti)\\b", "weight": 8 },
+      { "pattern": "(?<![\\w\\u0900-\\u097F])(?:रैगिंग|उत्पीड़न|छेड़छाड़|धमकी|जबरदस्ती)(?![\\w\\u0900-\\u097F])", "weight": 8 }
+    ],
+    "Safety / Security / Fire Hazard": [
+      { "pattern": "\\b(?:theft|stolen|chori|suspicious|fire|smoke|hazard|cctv|intruder)\\b", "weight": 6 },
+      { "pattern": "\\bsecurity\\b", "weight": 6, "requiresContext": "\\b(?:guard|gate|theft|stolen|cctv|camera|unsafe|intruder|cabin|entry|exit|patrol)\\b" },
+      { "pattern": "\\bgate\\b", "weight": 5, "requiresContext": "\\b(?:main\\s*gate|security|guard|entry|exit|lock|closed|pass|barrier|hostel\\s*gate)\\b" },
+      { "pattern": "(?<![\\w\\u0900-\\u097F])(?:चोरी|सुरक्षा|गार्ड|कैमरा|आग|धुआं|गेट)(?![\\w\\u0900-\\u097F])", "weight": 6 }
+    ],
+    "Academic Grievance / Counselling (Confidential)": [
+      { "pattern": "\\b(?:grievance|counselling|counseling|mental\\s*health|anxiety|depression|course\\s*feedback|faculty\\s*feedback|unfair\\s*grading)\\b", "weight": 6 },
+      { "pattern": "\\bstress\\b", "weight": 6, "requiresContext": "\\b(?:mental|counselling|counseling|exam|academic|anxiety|help|overwhelmed|depression|student|pressure)\\b" },
+      { "pattern": "(?<![\\w\\u0900-\\u097F])(?:परामर्श|काउंसलिंग|शिकायत|तनाव|मानसिक)(?![\\w\\u0900-\\u097F])", "weight": 6 }
+    ]
+  }
+}
