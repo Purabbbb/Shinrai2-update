@@ -1740,3 +1740,93 @@ body {
     right: 14px;
   }
 }
+
+/* Emergency / Crisis Banner */
+.mru-crisis-banner {
+  background: #FEF2F2;
+  border: 1.5px solid #B91C2E;
+  border-left: 5px solid #B91C2E;
+  border-radius: var(--radius-panel);
+  padding: 16px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  color: #7F1D1D;
+}
+
+.mru-crisis-banner.is-compact {
+  padding: 12px;
+  font-size: 12.5px;
+}
+
+.mru-crisis-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.mru-crisis-icon {
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  background: #B91C2E;
+  color: #FFFFFF;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+}
+
+.mru-crisis-head strong {
+  display: block;
+  font-size: 14px;
+  color: #7F1D1D;
+}
+
+.mru-crisis-type {
+  display: inline-block;
+  margin-top: 2px;
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #B91C2E;
+}
+
+.mru-crisis-copy,
+.mru-crisis-unconfigured {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.5;
+  color: #7F1D1D;
+}
+
+.mru-crisis-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.mru-crisis-call {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 7px 11px;
+  border-radius: 7px;
+  background: #FFFFFF;
+  border: 1px solid #FCA5A5;
+  color: #991B1B;
+  text-decoration: none;
+  font-size: 12.5px;
+}
+
+.mru-crisis-call:hover {
+  background: #FEE2E2;
+  border-color: #B91C2E;
+}
+
+.mru-crisis-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding-top: 2px;
+}

@@ -11,7 +11,7 @@ import { Department } from '../models/index.js';
 import { universityConfig } from '../universityConfig.js';
 import { evidencePath, MAX_IMAGES, removeEvidence, storeEvidence, validateEvidence, type EvidenceInput } from '../services/evidence.js';
 import { complaintNotices, notifyCommittedComplaint } from '../services/notifications.js';
-import { queueAnalysis } from '../services/intelligence.js';
+import { checkSafety, queueAnalysis } from '../services/intelligence.js';
 import { linkReport, presentComplaints, relatedReports } from '../services/related.js';
 import { complaintVisibility, findReporterComplaint, findVisibleComplaint as findVisible } from '../services/complaintAccess.js';
 import { pagedComplaints } from '../services/complaintQueries.js';
@@ -114,7 +114,17 @@ complaintRouter.post('/', authorize('STUDENT', 'FACULTY', 'MENTOR', 'STAFF', 'AD
   if (!issueType) {
     issueType = await IssueType.findOne({ slug: 'other-general-query' }) || await IssueType.findOne({ active: true });
   }
-  const department = issueType ? await Department.findById(issueType.defaultDepartmentId) : null;
+  // Deterministic safety/crisis check runs before routing
+  const safety = await checkSafety(`${input.title} ${input.description}`);
+  if (safety.isEmergency) {
+    const emergencyType = await IssueType.findOne({ name: 'Emergency / Crisis' });
+    if (emergencyType) issueType = emergencyType;
+  }
+
+  let department = issueType ? await Department.findById(issueType.defaultDepartmentId) : null;
+  if (safety.isEmergency && !department) {
+    department = await Department.findOne({ code: safety.emergencyType === 'SELF_HARM_SUICIDE' ? 'WELFARE' : 'SECURITY' }) || await Department.findOne({ code: 'SECURITY' });
+  }
 
   // Validate required extra fields on IssueType
   if (issueType?.extraFields?.length) {
@@ -136,21 +146,24 @@ complaintRouter.post('/', authorize('STUDENT', 'FACULTY', 'MENTOR', 'STAFF', 'AD
   const locationLabel = input.location.label || (locationParts.length ? locationParts.join(' · ') : 'Campus-wide / Online');
 
   // Determine workflow routing:
+  // Emergency/Crisis -> skips mentor review and normal SLA queue, immediate escalationLevel=2
   // Students -> PENDING_MENTOR (if issueType.routingMode === 'MENTOR_REVIEW', not confidential, and student has mentorId)
   // Faculty / Mentor / Confidential / Direct -> skips mentor review
-  const isStudentMentorFlow = user.role === 'STUDENT'
+  const isEmergency = safety.isEmergency;
+  const isStudentMentorFlow = !isEmergency
+    && user.role === 'STUDENT'
     && (!issueType || issueType.routingMode === 'MENTOR_REVIEW')
     && !issueType?.isConfidential
     && !!user.mentorId;
 
-  const isHeadReview = !isStudentMentorFlow && (
+  const isHeadReview = isEmergency || (!isStudentMentorFlow && (
     (user.role !== 'STUDENT' && issueType?.facultyRoutingMode === 'HEAD_REVIEW')
     || issueType?.routingMode === 'HEAD_REVIEW'
     || !!issueType?.isConfidential
-  );
+  ));
 
-  const initialStatus = isStudentMentorFlow ? 'PENDING_MENTOR' : isHeadReview ? 'ESCALATED' : 'FORWARDED';
-  const escalationLevel = isHeadReview ? 1 : 0;
+  const initialStatus = isEmergency ? 'ESCALATED' : isStudentMentorFlow ? 'PENDING_MENTOR' : isHeadReview ? 'ESCALATED' : 'FORWARDED';
+  const escalationLevel = isEmergency ? 2 : isHeadReview ? 1 : 0;
 
   const media = await storeEvidence(files);
   try {
@@ -158,16 +171,21 @@ complaintRouter.post('/', authorize('STUDENT', 'FACULTY', 'MENTOR', 'STAFF', 'AD
     const id = new mongoose.Types.ObjectId();
     const reference = `${universityConfig.issuePrefix}-${1000 + counter!.value}`;
     const now = new Date();
-    const slaDeadline = issueType ? new Date(now.getTime() + issueType.slaHours * 3600000) : new Date(now.getTime() + 24 * 3600000);
+    const slaDeadline = isEmergency ? null : issueType ? new Date(now.getTime() + issueType.slaHours * 3600000) : new Date(now.getTime() + 24 * 3600000);
 
     const events = [
       { type: 'SUBMITTED', message: 'Issue submitted.', actorId: studentId, actorRole: user.role, createdAt: now },
-      ...(isStudentMentorFlow
-        ? [{ type: 'PENDING_MENTOR', message: 'Routed to your assigned mentor for review.', actorId: studentId, actorRole: 'SYSTEM', createdAt: now }]
-        : isHeadReview
-          ? [{ type: 'ESCALATED', message: `Routed directly to ${department?.name || 'Department'} Head for review.`, actorId: studentId, actorRole: 'SYSTEM', createdAt: now }]
-          : [{ type: 'FORWARDED', message: `Forwarded directly to ${department?.name || 'Department'}.`, actorId: studentId, actorRole: 'SYSTEM', createdAt: now }]),
+      ...(isEmergency
+        ? [{ type: 'ESCALATED', message: `Emergency / Crisis detected (${safety.emergencyType || 'CRITICAL'}). Immediately escalated to designated authority and University Administration.`, actorId: studentId, actorRole: 'SYSTEM', createdAt: now }]
+        : isStudentMentorFlow
+          ? [{ type: 'PENDING_MENTOR', message: 'Routed to your assigned mentor for review.', actorId: studentId, actorRole: 'SYSTEM', createdAt: now }]
+          : isHeadReview
+            ? [{ type: 'ESCALATED', message: `Routed directly to ${department?.name || 'Department'} Head for review.`, actorId: studentId, actorRole: 'SYSTEM', createdAt: now }]
+            : [{ type: 'FORWARDED', message: `Forwarded directly to ${department?.name || 'Department'}.`, actorId: studentId, actorRole: 'SYSTEM', createdAt: now }]),
     ];
+
+    const resolvedCategory = isEmergency ? 'Emergency / Crisis' : (issueType?.name || input.category || 'Other / General Query');
+    const resolvedConfidential = isEmergency || !!issueType?.isConfidential;
 
     const notificationOutbox = await complaintNotices({
       _id: id,
@@ -179,12 +197,12 @@ complaintRouter.post('/', authorize('STUDENT', 'FACULTY', 'MENTOR', 'STAFF', 'AD
       departmentId: department?._id || null,
       departmentName: department?.name || null,
       title: input.title,
-      category: issueType?.name || input.category || 'Other / General Query',
+      category: resolvedCategory,
       location: { label: locationLabel },
       status: initialStatus,
-      isConfidential: !!issueType?.isConfidential,
+      isConfidential: resolvedConfidential,
       createdAt: now,
-    }, [initialStatus], now);
+    }, [isEmergency ? 'EMERGENCY_CRISIS' : initialStatus], now);
 
     const complaint = await Complaint.create({
       _id: id,
@@ -200,12 +218,13 @@ complaintRouter.post('/', authorize('STUDENT', 'FACULTY', 'MENTOR', 'STAFF', 'AD
       title: input.title,
       description: input.description,
       issueTypeId: issueType?._id || null,
-      category: issueType?.name || input.category || 'Other / General Query',
+      category: resolvedCategory,
       reportedCategory: issueType?.name || input.category || null,
-      issueGroup: issueType?.group || 'General',
-      isConfidential: !!issueType?.isConfidential,
+      issueGroup: isEmergency ? 'Safety & Security' : (issueType?.group || 'General'),
+      isConfidential: resolvedConfidential,
       extraFields: input.extraFields || {},
-      urgencyLevel: issueType?.defaultPriority || 'MEDIUM',
+      urgencyScore: isEmergency ? 1 : null,
+      urgencyLevel: isEmergency ? 'CRITICAL' : (issueType?.defaultPriority || 'MEDIUM'),
       departmentId: department?._id || null,
       departmentName: department?.name || null,
       status: initialStatus,
@@ -224,7 +243,18 @@ complaintRouter.post('/', authorize('STUDENT', 'FACULTY', 'MENTOR', 'STAFF', 'AD
     });
 
     await notifyCommittedComplaint(complaint._id);
-    res.status(201).json({ complaint: publicComplaint(complaint), replayed: false });
+    res.status(201).json({
+      complaint: publicComplaint(complaint),
+      replayed: false,
+      ...(isEmergency ? {
+        emergency: {
+          isEmergency: true,
+          emergencyType: safety.emergencyType,
+          severity: 'CRITICAL',
+          crisisHelplines: universityConfig.crisisHelplines,
+        },
+      } : {}),
+    });
   } catch (error) {
     await removeEvidence(media);
     if ((error as { code?: number }).code === 11000) {

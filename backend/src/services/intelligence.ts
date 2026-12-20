@@ -14,12 +14,29 @@ export const duplicateSettings = settingsSchema.parse({
   lookbackDays: process.env.DUPLICATE_LOOKBACK_DAYS || 60,
 });
 
+const safetySchema = z.object({
+  isEmergency: z.boolean(),
+  emergencyType: z.string().nullable(),
+  matchedSignals: z.array(z.string().max(200)).max(30),
+  severity: z.enum(['CRITICAL']).nullable(),
+});
+
+export type SafetyCheckResult = z.infer<typeof safetySchema>;
+
 const classificationSchema = z.object({
   category: z.string().min(1).max(100),
+  secondaryCategories: z.array(z.string().max(100)).max(10).optional().default([]),
   confidence: z.number().min(0).max(1),
-  source: z.enum(['text_rules', 'reporter_hint', 'citizen_hint', 'unclassified']),
+  source: z.enum(['text_rules', 'reporter_hint', 'citizen_hint', 'unclassified', 'llm']),
   matchedTerms: z.array(z.string().max(200)).max(30),
-  method: z.literal('deterministic_text_rules'),
+  method: z.string().min(1).max(60),
+  model: z.string().max(120).nullable().optional(),
+  detectedLanguage: z.string().max(40).optional(),
+  suspectedEmergency: z.boolean().optional(),
+  isEmergency: z.boolean().optional(),
+  emergencyType: z.string().nullable().optional(),
+  matchedSignals: z.array(z.string().max(200)).max(30).optional(),
+  severity: z.enum(['CRITICAL']).nullable().optional(),
   version: z.string().max(100),
   warnings: z.array(z.string().max(500)).max(20),
 });
@@ -31,11 +48,21 @@ const duplicateSchema = z.object({
 
 const urgencySchema = z.object({
   score: z.number().min(0).max(1),
-  level: z.enum(['LOW', 'MEDIUM', 'HIGH']),
-  factors: z.array(z.object({ name: z.string().max(100), contribution: z.number().min(0).max(1), reason: z.string().max(500) })).max(10),
+  level: z.enum(['LOW', 'MEDIUM', 'HIGH', 'CRITICAL']),
+  factors: z.array(z.object({ name: z.string().max(100), contribution: z.number().min(0).max(1), reason: z.string().max(500) })).max(15),
   thresholds: z.object({ medium: z.number().min(0).max(1), high: z.number().min(0).max(1) }),
+  method: z.string().min(1).max(60).optional(),
+  model: z.string().max(120).nullable().optional(),
   version: z.string().max(100),
 });
+
+export async function checkSafety(text: string): Promise<SafetyCheckResult> {
+  try {
+    return await inference('/safety/check', { text: text.slice(0, 5400) }, safetySchema);
+  } catch {
+    return { isEmergency: false, emergencyType: null, matchedSignals: [], severity: null };
+  }
+}
 
 async function inference<T>(endpoint: string, input: unknown, schema: z.ZodType<T>): Promise<T> {
   const response = await fetch(`${config.aiServiceUrl}${endpoint}`, {

@@ -63,6 +63,7 @@ const messages: Record<string, [string, string]> = {
   REJECTED: ['Issue closed by mentor', 'Your mentor closed this issue with a note.'],
   ACCEPTED: ['Accepted by department', 'Department staff have accepted this issue.'],
   IN_PROGRESS: ['Work in progress', 'Department staff have started working on this issue.'],
+  EMERGENCY_CRISIS: ['URGENT: Emergency / Crisis alert', 'An emergency / crisis report requires immediate attention.'],
   SOLVED: ['Marked solved', 'Department staff marked this issue as solved. Please confirm or reopen if unresolved.'],
   CLOSED: ['Issue confirmed & closed', 'The reporter confirmed the resolution and closed the issue.'],
   NOT_SOLVED: ['Marked not solved — escalated', 'Department staff marked this issue as not solved; it has been escalated.'],
@@ -100,7 +101,7 @@ export async function complaintNotices(complaint: ComplaintSource, types: string
       add(complaint.mentorId, `/mentor/complaints/${complaint.complaintId}`, true);
     }
     if (officer?.active) add(officer.userId, `/staff/complaints/${complaint.complaintId}`, true);
-    if (['ESCALATED', 'NOT_SOLVED', 'REOPENED', 'SLA_BREACHED', 'FORWARDED'].includes(type)) {
+    if (['ESCALATED', 'NOT_SOLVED', 'REOPENED', 'SLA_BREACHED', 'FORWARDED', 'EMERGENCY_CRISIS'].includes(type)) {
       for (const head of deptHeads) add(head.userId, `/staff/complaints/${complaint.complaintId}`, true);
     }
     for (const admin of admins) add(admin._id, `/admin/complaints/${complaint.complaintId}`, true);

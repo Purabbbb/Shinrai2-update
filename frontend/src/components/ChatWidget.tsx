@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { ExternalLink, Loader2, MessageSquareText, Send, Sparkles, X } from 'lucide-react';
+import { CrisisBanner, type CrisisHelplines } from './CrisisBanner';
 import { useAuth } from '../hooks/useAuth';
 import { api } from '../services/api';
 import { universityConfig } from '../universityConfig';
@@ -18,6 +19,9 @@ interface WidgetMessage {
   citations?: Citation[];
   found?: boolean;
   suggestedIssueType?: string | null;
+  isEmergency?: boolean;
+  emergencyType?: string | null;
+  crisisHelplines?: CrisisHelplines;
 }
 
 export function ChatWidget() {
@@ -109,19 +113,30 @@ export function ChatWidget() {
           <div className="mru-chat-messages">
             {messages.map(msg => (
               <div key={msg.id} className={`mru-chat-bubble ${msg.role === 'user' ? 'is-user' : 'is-assistant'}`}>
-                <div>{msg.content}</div>
-                {msg.citations && msg.citations.length > 0 && (
-                  <div className="mru-chat-citations">
-                    <strong>Sources</strong>
-                    {msg.citations.map((c, idx) => (
-                      <div key={idx}>• {c.title}</div>
-                    ))}
-                  </div>
-                )}
-                {msg.role === 'assistant' && msg.id !== 'welcome' && (
-                  <button type="button" className="mru-chat-handoff" onClick={() => handoffToTicket(msg)}>
-                    Raise a ticket instead
-                  </button>
+                {msg.isEmergency ? (
+                  <CrisisBanner
+                    compact
+                    emergencyType={msg.emergencyType}
+                    helplines={msg.crisisHelplines}
+                    onRaiseTicket={() => handoffToTicket(msg)}
+                  />
+                ) : (
+                  <>
+                    <div>{msg.content}</div>
+                    {msg.citations && msg.citations.length > 0 && (
+                      <div className="mru-chat-citations">
+                        <strong>Sources</strong>
+                        {msg.citations.map((c, idx) => (
+                          <div key={idx}>• {c.title}</div>
+                        ))}
+                      </div>
+                    )}
+                    {msg.role === 'assistant' && msg.id !== 'welcome' && (
+                      <button type="button" className="mru-chat-handoff" onClick={() => handoffToTicket(msg)}>
+                        Raise a ticket instead
+                      </button>
+                    )}
+                  </>
                 )}
               </div>
             ))}

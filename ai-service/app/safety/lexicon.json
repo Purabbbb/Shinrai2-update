@@ -1,0 +1,69 @@
+{
+  "version": "safety-lexicon-1.0",
+  "benignContexts": [
+    "\\b(?:phone|laptop|tablet|mobile|battery|charger|wifi|wi-fi|internet|projector|screen|monitor|mouse|keyboard|pc|system|server|bulb|light|fan|ac|printer|mic|speaker)\\s+(?:is\\s+|has\\s+)?(?:died|dead)\\b",
+    "\\bdead\\s+(?:battery|pixel|pixels|port|socket|outlet|switch|zone|spot|link|server|screen|phone|laptop)\\b",
+    "\\b(?:fire\\s+drill|mock\\s+drill|safety\\s+drill|fire\\s+extinguisher\\s+(?:check|inspection|refill|missing|expired)|fire\\s+alarm\\s+test)\\b",
+    "\\bkilling\\s+(?:time|the\\s+process|process)\\b"
+  ],
+  "negationWords": [
+    "no", "not", "never", "none", "without", "neither", "nor", "false",
+    "nahi", "nahin", "mat", "na", "band",
+    "नहीं", "मत", "ना", "बिना"
+  ],
+  "categories": {
+    "SELF_HARM_SUICIDE": {
+      "phrases": [
+        "suicide", "suicidal", "suicde", "suiside", "kill myself", "end my life",
+        "want to die", "wanna die", "going to kill myself", "self harm", "self-harm",
+        "cut myself", "cutting myself", "hurt myself", "hang myself", "jump off",
+        "no reason to live", "better off dead", "take my own life",
+        "khudkhushi", "khudkushi", "aatmahatya", "atmahatya", "marna chahta", "marna chahti",
+        "mar jana chahta", "mar jana chahti", "jeena nahi", "zindagi khatam", "apni jaan lena",
+        "आत्महत्या", "खुदकुशी", "मरना चाहता", "मरना चाहती", "मर जाना", "जीना नहीं", "अपनी जान"
+      ]
+    },
+    "MEDICAL_EMERGENCY": {
+      "phrases": [
+        "fainted", "fanted", "unconscious", "unconsious", "passed out", "not breathing",
+        "stopped breathing", "bleeding", "bleding", "heavy bleeding", "seizure", "seizre",
+        "fits", "chest pain", "heart attack", "stroke", "ambulance", "ambulence",
+        "overdose", "poisoning", "severe accident", "head injury", "fracture", "collapsed",
+        "choking", "anaphylaxis", "critical condition", "medical emergency",
+        "behosh", "be-hosh", "khoon beh", "khoon nikal", "daura", "seene mein dard",
+        "saans nahi", "sans nahi", "zeher", "accident ho gaya", "gir gaya behosh",
+        "बेहोश", "खून बह", "खून निकल", "दौरा", "सीने में दर्द", "सांस नहीं", "एम्बुलेंस", "जहर", "दुर्घटना"
+      ]
+    },
+    "FIRE_ELECTRICAL_HAZARD": {
+      "phrases": [
+        "fire", "on fire", "caught fire", "flames", "burning", "smoke", "heavy smoke",
+        "sparks", "sparking", "short circuit", "shrot circuit", "electric shock", "elctric shock",
+        "electrocuted", "electrocution", "live wire", "exposed live wire", "gas leak",
+        "lpg leak", "explosion", "blast",
+        "aag lag", "aag lagi", "dhua", "dhuan", "chingari", "bijli ka jhatka", "current lag",
+        "gas leak ho rahi",
+        "आग लग", "आग लगी", "धुआं", "धुआँ", "चिंगारी", "शॉर्ट सर्किट", "बिजली का झटका", "करंट लग", "गैस लीक"
+      ]
+    },
+    "VIOLENCE_THREAT": {
+      "phrases": [
+        "weapon", "knife", "gun", "pistol", "bomb", "explosive", "threat to kill",
+        "going to kill", "kill him", "kill her", "kill them", "shoot", "shooting",
+        "stab", "stabbing", "armed", "physical attack", "mob attack", "beat up",
+        "chaku", "chaaku", "bandook", "hathiyar", "hamla", "maar dalunga", "maar dunga",
+        "jaan se maar", "marne ki dhamki",
+        "चाकू", "बंदूक", "हथियार", "हमला", "जान से मार", "मारने की धमकी"
+      ]
+    },
+    "HARASSMENT_IMMEDIATE": {
+      "phrases": [
+        "ragging", "raging", "harrasment", "harassment", "molest", "molestation",
+        "sexual assault", "assaulting", "stalking", "threatening me", "locked me in",
+        "trapped in room", "unsafe right now", "forcing me", "blackmail", "blackmailing",
+        "ragging ho rahi", "chhedkhani", "chedkhani", "zabardasti", "dhamki de raha",
+        "रैगिंग", "छेड़छाड़", "जबरदस्ती", "धमकी दे रहा", "असुरक्षित"
+      ]
+    }
+  }
+}

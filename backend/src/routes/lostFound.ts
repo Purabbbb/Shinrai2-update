@@ -5,9 +5,12 @@ import { z } from 'zod';
 import { config } from '../config.js';
 import { authenticate, authorize } from '../middleware/auth.js';
 import { CampusBlock } from '../models/campus.js';
+import { User } from '../models/index.js';
 import { LF_CATEGORIES, LF_STATUSES, LostFoundItem } from '../models/lostFound.js';
 import { Notification } from '../models/notification.js';
 import { evidencePath, removeEvidence, storeEvidence, validateEvidence, type EvidenceInput } from '../services/evidence.js';
+import { checkSafety } from '../services/intelligence.js';
+import { universityConfig } from '../universityConfig.js';
 import { ApiError, asyncHandler } from '../utils/errors.js';
 
 export const lostFoundRouter = Router();
@@ -192,9 +195,43 @@ lostFoundRouter.post('/', express.raw({ type: 'multipart/form-data', limit: '8mb
       postedBy: req.currentUser!._id,
       expiresAt: new Date(Date.now() + expiryDays * 86400000),
     });
+    const safety = await checkSafety(`${body.title} ${body.description}`);
+    if (safety.isEmergency) {
+      const admins = await User.find({ role: 'ADMIN', active: true }).select('_id');
+      const now = new Date();
+      for (const admin of admins) {
+        await Notification.updateOne(
+          { userId: admin._id, key: `lf-emergency:${item._id}:${admin._id}` },
+          {
+            $setOnInsert: {
+              userId: admin._id,
+              key: `lf-emergency:${item._id}:${admin._id}`,
+              type: 'EMERGENCY_CRISIS',
+              title: 'URGENT: Emergency signal in Lost & Found post',
+              message: `Lost & Found post "${item.title}" triggered ${safety.emergencyType || 'CRITICAL'} safety check.`,
+              path: '/lost-found',
+              createdAt: now,
+              readAt: null,
+            },
+          },
+          { upsert: true },
+        );
+      }
+    }
     const matchedIds = await findProbableMatches(item);
     const fresh = await LostFoundItem.findById(item._id);
-    res.status(201).json({ item: fresh, matchedCount: matchedIds.length });
+    res.status(201).json({
+      item: fresh,
+      matchedCount: matchedIds.length,
+      ...(safety.isEmergency ? {
+        emergency: {
+          isEmergency: true,
+          emergencyType: safety.emergencyType,
+          severity: 'CRITICAL',
+          crisisHelplines: universityConfig.crisisHelplines,
+        },
+      } : {}),
+    });
   } catch (error) {
     await removeEvidence(stored);
     throw error;

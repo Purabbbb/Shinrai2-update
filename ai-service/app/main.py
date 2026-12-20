@@ -3,6 +3,7 @@ from fastapi import FastAPI
 from pydantic import BaseModel, ConfigDict, Field
 from app.classifier.engine import classify
 from app.duplicate.engine import similarity
+from app.safety.engine import check_safety
 from app.urgency.engine import urgency
 from app.rag.engine import embed_texts, generate_grounded_answer
 from app.settings import RULES
@@ -16,6 +17,12 @@ app = FastAPI(
 
 class StrictInput(BaseModel):
     model_config = ConfigDict(extra='forbid', allow_inf_nan=False)
+
+
+class SafetyInput(StrictInput):
+    title: str = Field(default='', max_length=200)
+    description: str = Field(default='', max_length=5000)
+    text: str = Field(default='', max_length=5400)
 
 
 class ClassificationInput(StrictInput):
@@ -75,9 +82,26 @@ def health():
     }
 
 
+@app.post('/safety/check')
+def safety_check(body: SafetyInput):
+    combined = body.text.strip() or f'{body.title} {body.description}'.strip()
+    return check_safety(combined)
+
+
 @app.post('/classify')
 def classification(body: ClassificationInput):
-    return classify(body.title, body.description, body.hint)
+    safety = check_safety(f'{body.title} {body.description}')
+    result = classify(body.title, body.description, body.hint)
+    if safety['isEmergency']:
+        result['category'] = 'Emergency / Crisis'
+        result['confidence'] = 0.99
+        result['source'] = 'text_rules'
+        result['matchedTerms'] = safety['matchedSignals']
+    result['isEmergency'] = safety['isEmergency']
+    result['emergencyType'] = safety['emergencyType']
+    result['matchedSignals'] = safety['matchedSignals']
+    result['severity'] = safety['severity']
+    return result
 
 
 @app.post('/duplicates')

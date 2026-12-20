@@ -6,6 +6,7 @@ import { authenticate, authorize } from '../middleware/auth.js';
 import { ChatSession, UnansweredQuestion } from '../models/chat.js';
 import { KnowledgeChunk } from '../models/knowledge.js';
 import { audienceFilter } from '../services/knowledge.js';
+import { checkSafety } from '../services/intelligence.js';
 import { universityConfig } from '../universityConfig.js';
 import { ApiError, asyncHandler } from '../utils/errors.js';
 
@@ -113,6 +114,42 @@ chatRouter.post('/ask', chatLimit, asyncHandler(async (req, res) => {
   }).strict().parse(req.body);
 
   const user = req.currentUser!;
+  const safety = await checkSafety(body.question);
+  if (safety.isEmergency) {
+    const crisisText = 'If you or someone nearby is in immediate danger or experiencing a medical, fire, or mental health crisis, please reach out to emergency support right away. You can also submit a confidential emergency report, though help is never conditional on raising a ticket.';
+    let session = body.sessionId ? await ChatSession.findOne({ _id: body.sessionId, userId: user._id }) : null;
+    if (!session) {
+      session = await ChatSession.create({
+        userId: user._id,
+        title: 'Urgent Support Resources',
+        messages: [],
+      });
+    }
+    session.messages.push(
+      { role: 'user', content: body.question, createdAt: new Date() },
+      { role: 'assistant', content: crisisText, citations: [], found: true, suggestedIssueType: 'Emergency / Crisis', createdAt: new Date() },
+    );
+    await session.save();
+    const assistantMsg = session.messages[session.messages.length - 1]!;
+    res.json({
+      sessionId: session._id.toString(),
+      message: {
+        id: assistantMsg._id.toString(),
+        role: 'assistant',
+        content: assistantMsg.content,
+        citations: [],
+        found: true,
+        suggestedIssueType: 'Emergency / Crisis',
+        isEmergency: true,
+        emergencyType: safety.emergencyType,
+        severity: 'CRITICAL',
+        crisisHelplines: universityConfig.crisisHelplines,
+        createdAt: assistantMsg.createdAt,
+      },
+    });
+    return;
+  }
+
   const chunks = await retrieveChunks(body.question, user.role);
 
   let ragResult = {

@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { BookOpen, CheckCircle2, Loader2, Send, ShieldAlert } from 'lucide-react';
+import { CrisisBanner, type CrisisHelplines } from '../components/CrisisBanner';
 import { useToast } from '../components/ui';
 import { useAuth } from '../hooks/useAuth';
 import { api } from '../services/api';
@@ -33,6 +34,11 @@ export default function ReportIssue() {
   const [suggestions, setSuggestions] = useState<SuggestedArticle[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [emergencyNotice, setEmergencyNotice] = useState<{
+    emergencyType?: string | null;
+    crisisHelplines?: CrisisHelplines;
+    complaintPath?: string;
+  } | null>(null);
 
   useEffect(() => {
     void Promise.all([
@@ -99,10 +105,23 @@ export default function ReportIssue() {
       }));
       images.slice(0, 3).forEach(file => fd.append('images', file));
 
-      const res = await api<{ complaint: Complaint }>('/complaints', { method: 'POST', body: fd });
-      toast(`Issue ${res.complaint.complaintId} submitted!`);
+      const res = await api<{
+        complaint: Complaint;
+        emergency?: { isEmergency: boolean; emergencyType?: string | null; crisisHelplines?: CrisisHelplines };
+      }>('/complaints', { method: 'POST', body: fd });
       const roleBase = user?.role === 'FACULTY' || user?.role === 'MENTOR' ? 'faculty' : 'student';
-      navigate(`/${roleBase}/complaints/${res.complaint.complaintId}`);
+      const targetPath = `/${roleBase}/complaints/${res.complaint.complaintId}`;
+      if (res.emergency?.isEmergency) {
+        setEmergencyNotice({
+          emergencyType: res.emergency.emergencyType,
+          crisisHelplines: res.emergency.crisisHelplines,
+          complaintPath: targetPath,
+        });
+        toast(`Emergency report ${res.complaint.complaintId} escalated immediately.`);
+        return;
+      }
+      toast(`Issue ${res.complaint.complaintId} submitted!`);
+      navigate(targetPath);
     } catch (err) {
       setError((err as Error).message);
     } finally {
@@ -125,6 +144,14 @@ export default function ReportIssue() {
             : 'Faculty issues route directly to the responsible department or Department Head.'}
         </p>
       </div>
+
+      {(emergencyNotice || selectedType?.name === 'Emergency / Crisis') && (
+        <CrisisBanner
+          emergencyType={emergencyNotice?.emergencyType}
+          helplines={emergencyNotice?.crisisHelplines}
+          submittedComplaintPath={emergencyNotice?.complaintPath}
+        />
+      )}
 
       {suggestions.length > 0 && (
         <section className="panel" style={{ padding: '1rem', borderColor: '#0d9488', background: '#f0fdfa' }}>

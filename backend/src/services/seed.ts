@@ -249,6 +249,19 @@ const issueTypeDefs = [
     quickFixChecklist: ['In case of active fire or medical emergency, evacuate immediately and alert Security at the Main Gate.'],
     extraFields: [],
   },
+  {
+    name: 'Emergency / Crisis',
+    group: 'Safety & Security',
+    dept: 'SECURITY',
+    priority: 'HIGH',
+    routingMode: 'HEAD_REVIEW',
+    facultyRoutingMode: 'HEAD_REVIEW',
+    slaHours: 1,
+    locationRequired: false,
+    isConfidential: true,
+    quickFixChecklist: ['Contact Campus Security, Campus Medical, or National Emergency immediately.'],
+    extraFields: [],
+  },
   // Academic & Welfare
   {
     name: 'Academic Grievance / Counselling (Confidential)',

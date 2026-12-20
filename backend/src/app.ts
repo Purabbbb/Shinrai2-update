@@ -79,6 +79,7 @@ export function createApp() {
       themeAccentColor: universityConfig.themeAccentColor,
       allowedEmailDomains: universityConfig.allowedEmailDomains,
       supportEmail: universityConfig.supportEmail,
+      crisisHelplines: universityConfig.crisisHelplines,
     });
   });
 

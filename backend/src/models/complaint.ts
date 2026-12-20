@@ -118,7 +118,7 @@ const complaintSchema = new Schema({
   analyzedAt: { type: Date, default: null },
 
   urgencyScore: { type: Number, min: 0, max: 1, default: null },
-  urgencyLevel: { type: String, enum: ['LOW', 'MEDIUM', 'HIGH', null], default: null },
+  urgencyLevel: { type: String, enum: ['LOW', 'MEDIUM', 'HIGH', 'CRITICAL', null], default: null },
   departmentId: { type: Schema.Types.ObjectId, ref: 'Department', default: null },
   departmentName: { type: String, default: null },
   officerId: { type: Schema.Types.ObjectId, ref: 'Officer', default: null },

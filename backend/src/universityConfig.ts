@@ -2,6 +2,14 @@
  * Central University Branding & Domain Configuration.
  * Replace placeholder values or override via environment variables before production launch.
  */
+export interface CrisisHelplines {
+  campusSecurityPhone: string;
+  campusMedicalPhone: string;
+  counsellingPhone: string;
+  nationalEmergencyNumber: string;
+  mentalHealthHelpline: string;
+}
+
 export interface UniversityConfig {
   name: string;
   shortName: string;
@@ -13,6 +21,7 @@ export interface UniversityConfig {
   demoEmailDomain: string;
   issuePrefix: string;
   supportEmail: string;
+  crisisHelplines: CrisisHelplines;
 }
 
 function parseDomains(raw: string | undefined, fallback: string[]): string[] {
@@ -34,6 +43,14 @@ export const universityConfig: UniversityConfig = {
   demoEmailDomain: 'manavrachna.demo',
   issuePrefix: process.env.ISSUE_ID_PREFIX || 'MRU',
   supportEmail: process.env.SUPPORT_EMAIL || 'helpdesk@manavrachna.edu.in',
+  // Admin must verify and configure real campus/helpline numbers via environment variables.
+  crisisHelplines: {
+    campusSecurityPhone: (process.env.CAMPUS_SECURITY_PHONE || '').trim(),
+    campusMedicalPhone: (process.env.CAMPUS_MEDICAL_PHONE || '').trim(),
+    counsellingPhone: (process.env.COUNSELLING_PHONE || '').trim(),
+    nationalEmergencyNumber: (process.env.NATIONAL_EMERGENCY_NUMBER || '').trim(),
+    mentalHealthHelpline: (process.env.MENTAL_HEALTH_HELPLINE || '').trim(),
+  },
 };
 
 export function isAllowedUniversityEmail(email: string, allowDemo = false): boolean {
