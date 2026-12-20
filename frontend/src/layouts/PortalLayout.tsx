@@ -11,44 +11,95 @@ import {
   GraduationCap,
   HardHat,
   LayoutDashboard,
-  LockKeyhole,
   LogOut,
   Menu,
   MessageSquareText,
   PackageSearch,
+  PanelLeftClose,
+  PanelLeftOpen,
   Plus,
   SearchCheck,
   Settings2,
   ShieldCheck,
   UserCheck,
   UserRound,
+  Users,
   X,
 } from 'lucide-react';
 import { NotificationBell } from '../components/NotificationBell';
-import { Brand, PhaseBadge, useToast } from '../components/ui';
+import { Brand, useToast } from '../components/ui';
 import { useAuth } from '../hooks/useAuth';
 import { roleLabel, type Role } from '../types';
 import { universityConfig } from '../universityConfig';
 
-export default function PortalLayout({ workspaceRole }: { workspaceRole: Role }) {
+const SIDEBAR_STORAGE_KEY = 'mru.sidebar.collapsed';
+
+function getPageTitle(pathname: string, workspaceRole: Role): string {
+  if (pathname.endsWith('/map')) return 'Issues by Block';
+  if (pathname.endsWith('/notifications')) return 'Notifications';
+  if (pathname.includes('/assignments')) return 'Routing & Escalations';
+  if (pathname.endsWith('/verification')) return 'FAQ Suggestions';
+  if (pathname.endsWith('/analytics')) return 'Analytics';
+  if (pathname.endsWith('/sla')) return 'SLA & Issue Types';
+  if (pathname.endsWith('/directory')) return 'Users & Mentors';
+  if (pathname.endsWith('/tasks')) return 'Department Queue';
+  if (pathname.endsWith('/queue')) return 'Mentee Issues';
+  if (pathname.endsWith('/account')) return 'My Account';
+  if (pathname.endsWith('/report')) return pathname.startsWith('/community') ? 'New Community Post' : 'Report an Issue';
+  if (pathname.endsWith('/complaints')) return workspaceRole === 'ADMIN' ? 'All Issues' : 'My Issues';
+  if (pathname.includes('/complaints/')) return 'Issue Details';
+  if (pathname.startsWith('/help')) return 'Help Center';
+  if (pathname.startsWith('/lost-found')) return 'Lost & Found';
+  if (pathname.startsWith('/chat')) return 'Campus Assistant';
+  if (pathname.startsWith('/community/grievances')) return 'Campus Grievances';
+  if (pathname.startsWith('/community/discover')) return 'Discover';
+  if (pathname.startsWith('/community/profile')) return 'Community Profile';
+  if (pathname.startsWith('/community')) return 'Campus Feed';
+  return 'Overview';
+}
+
+export default function PortalLayout({ workspaceRole }: { workspaceRole?: Role }) {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
   const toast = useToast();
   const [menu, setMenu] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
+  const [collapsed, setCollapsed] = useState(() => {
+    try {
+      return localStorage.getItem(SIDEBAR_STORAGE_KEY) === '1';
+    } catch {
+      return false;
+    }
+  });
 
   if (!user) return null;
-  const base = `/${workspaceRole.toLowerCase()}`;
-  const RoleIcon = workspaceRole === 'ADMIN'
+  const activeRole: Role = workspaceRole || user.role;
+  const base = `/${activeRole.toLowerCase()}`;
+  const initials = user.name.split(' ').map(part => part[0]).slice(0, 2).join('').toUpperCase();
+  const pageTitle = getPageTitle(location.pathname, activeRole);
+
+  const RoleIcon = activeRole === 'ADMIN'
     ? ShieldCheck
-    : workspaceRole === 'STAFF'
+    : activeRole === 'STAFF'
       ? HardHat
-      : workspaceRole === 'MENTOR'
+      : activeRole === 'MENTOR'
         ? UserCheck
-        : workspaceRole === 'FACULTY'
+        : activeRole === 'FACULTY'
           ? BookOpen
           : GraduationCap;
+
+  function toggleCollapse() {
+    setCollapsed(prev => {
+      const next = !prev;
+      try {
+        localStorage.setItem(SIDEBAR_STORAGE_KEY, next ? '1' : '0');
+      } catch {
+        // ignore storage errors
+      }
+      return next;
+    });
+  }
 
   async function signOut(switchRole = false) {
     setSigningOut(true);
@@ -63,86 +114,169 @@ export default function PortalLayout({ workspaceRole }: { workspaceRole: Role })
     }
   }
 
+  const closeMobileMenu = () => setMenu(false);
+
   return (
-    <div className="portal-shell">
-      {menu && <button className="sidebar-backdrop" aria-label="Close navigation" onClick={() => setMenu(false)} />}
-      <aside className={`sidebar ${menu ? 'is-open' : ''}`}>
+    <div className={`portal-shell ${collapsed ? 'is-sidebar-collapsed' : ''}`}>
+      {menu && <button className="sidebar-backdrop" aria-label="Close navigation" onClick={closeMobileMenu} />}
+      <aside className={`sidebar ${menu ? 'is-open' : ''} ${collapsed ? 'is-collapsed' : ''}`}>
         <div className="sidebar-brand">
-          <Brand />
-          <button className="icon-btn mobile-close" aria-label="Close navigation" onClick={() => setMenu(false)}><X size={20} /></button>
-        </div>
-
-        <div className="workspace-switch">
-          <span className="role-icon"><RoleIcon size={20} /></span>
-          <div>
-            <strong>{roleLabel(workspaceRole)}</strong>
-            <span>{user.isDemo ? 'Demo account' : universityConfig.shortName}</span>
+          <Brand compact={collapsed} />
+          <div className="sidebar-brand-actions">
+            <button
+              type="button"
+              className="icon-btn sidebar-collapse-btn"
+              onClick={toggleCollapse}
+              aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+              title={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+            >
+              {collapsed ? <PanelLeftOpen size={16} /> : <PanelLeftClose size={16} />}
+            </button>
+            <button className="icon-btn mobile-close" aria-label="Close navigation" onClick={closeMobileMenu}>
+              <X size={18} />
+            </button>
           </div>
-          <LockKeyhole size={13} />
         </div>
 
-        {user.role === 'MENTOR' && (
+        {user.role === 'MENTOR' && !collapsed && (
           <div className="personal-workspace-switch" aria-label="Choose workspace">
-            <NavLink to="/mentor/dashboard" className={workspaceRole === 'MENTOR' ? 'selected' : ''} onClick={() => setMenu(false)}>
-              <UserCheck size={16} /> Mentor queue
+            <NavLink to="/mentor/dashboard" className={activeRole === 'MENTOR' ? 'selected' : ''} onClick={closeMobileMenu}>
+              <UserCheck size={15} /> Mentor queue
             </NavLink>
-            <NavLink to="/faculty/dashboard" className={workspaceRole === 'FACULTY' ? 'selected' : ''} onClick={() => setMenu(false)}>
-              <BookOpen size={16} /> My issues
+            <NavLink to="/faculty/dashboard" className={activeRole === 'FACULTY' ? 'selected' : ''} onClick={closeMobileMenu}>
+              <BookOpen size={15} /> My issues
             </NavLink>
           </div>
         )}
 
-        <span className="nav-section-label">CAMPUS PORTAL</span>
-        <nav className="sidebar-nav" aria-label="Workspace navigation">
-          <NavLink to={`${base}/dashboard`} onClick={() => setMenu(false)}><LayoutDashboard size={18} />Overview</NavLink>
+        <div className="sidebar-scroll">
+          <span className="nav-section-label">Workspace</span>
+          <nav className="sidebar-nav" aria-label="Workspace navigation">
+            <NavLink to={`${base}/dashboard`} onClick={closeMobileMenu} title="Overview">
+              <LayoutDashboard size={17} strokeWidth={1.85} />
+              <span>Overview</span>
+            </NavLink>
 
-          {(workspaceRole === 'STUDENT' || workspaceRole === 'FACULTY') && (
-            <>
-              <NavLink to={`${base}/report`} onClick={() => setMenu(false)}><Plus size={18} />Report an issue</NavLink>
-              <NavLink to={`${base}/complaints`} onClick={() => setMenu(false)}><ClipboardList size={18} />My issues</NavLink>
-            </>
-          )}
+            {(activeRole === 'STUDENT' || activeRole === 'FACULTY') && (
+              <>
+                <NavLink to={`${base}/report`} onClick={closeMobileMenu} title="Report an Issue">
+                  <Plus size={17} strokeWidth={1.85} />
+                  <span>Report an Issue</span>
+                </NavLink>
+                <NavLink to={`${base}/complaints`} onClick={closeMobileMenu} title="My Issues">
+                  <ClipboardList size={17} strokeWidth={1.85} />
+                  <span>My Issues</span>
+                </NavLink>
+              </>
+            )}
 
-          {workspaceRole === 'MENTOR' && (
-            <NavLink to={`${base}/queue`} onClick={() => setMenu(false)}><ClipboardList size={18} />Mentee issues</NavLink>
-          )}
+            {activeRole === 'MENTOR' && (
+              <NavLink to={`${base}/queue`} onClick={closeMobileMenu} title="Mentee Issues">
+                <ClipboardList size={17} strokeWidth={1.85} />
+                <span>Mentee Issues</span>
+              </NavLink>
+            )}
 
-          {workspaceRole === 'STAFF' && (
-            <NavLink to={`${base}/tasks`} onClick={() => setMenu(false)}><ClipboardList size={18} />Department queue</NavLink>
-          )}
+            {activeRole === 'STAFF' && (
+              <NavLink to={`${base}/tasks`} onClick={closeMobileMenu} title="Department Queue">
+                <ClipboardList size={17} strokeWidth={1.85} />
+                <span>Department Queue</span>
+              </NavLink>
+            )}
 
-          {workspaceRole === 'ADMIN' && (
-            <>
-              <NavLink to={`${base}/complaints`} onClick={() => setMenu(false)}><ClipboardList size={18} />All issues</NavLink>
-              <NavLink to={`${base}/assignments`} onClick={() => setMenu(false)}><HardHat size={18} />Routing &amp; escalations</NavLink>
-              <NavLink to={`${base}/verification`} onClick={() => setMenu(false)}><SearchCheck size={18} />FAQ suggestions</NavLink>
-              <NavLink to={`${base}/analytics`} onClick={() => setMenu(false)}><BarChart3 size={18} />Analytics</NavLink>
-              <NavLink to={`${base}/sla`} onClick={() => setMenu(false)}><Settings2 size={18} />SLA &amp; Issue Types</NavLink>
-              <NavLink to={`${base}/directory`} onClick={() => setMenu(false)}><UserRound size={18} />Users &amp; Mentors</NavLink>
-            </>
-          )}
+            {activeRole === 'ADMIN' && (
+              <>
+                <NavLink to={`${base}/complaints`} onClick={closeMobileMenu} title="All Issues">
+                  <ClipboardList size={17} strokeWidth={1.85} />
+                  <span>All Issues</span>
+                </NavLink>
+                <NavLink to={`${base}/assignments`} onClick={closeMobileMenu} title="Routing & Escalations">
+                  <HardHat size={17} strokeWidth={1.85} />
+                  <span>Routing &amp; Escalations</span>
+                </NavLink>
+                <NavLink to={`${base}/verification`} onClick={closeMobileMenu} title="FAQ Suggestions">
+                  <SearchCheck size={17} strokeWidth={1.85} />
+                  <span>FAQ Suggestions</span>
+                </NavLink>
+                <NavLink to={`${base}/analytics`} onClick={closeMobileMenu} title="Analytics">
+                  <BarChart3 size={17} strokeWidth={1.85} />
+                  <span>Analytics</span>
+                </NavLink>
+                <NavLink to={`${base}/sla`} onClick={closeMobileMenu} title="SLA & Issue Types">
+                  <Settings2 size={17} strokeWidth={1.85} />
+                  <span>SLA &amp; Issue Types</span>
+                </NavLink>
+                <NavLink to={`${base}/directory`} onClick={closeMobileMenu} title="Users & Mentors">
+                  <UserRound size={17} strokeWidth={1.85} />
+                  <span>Users &amp; Mentors</span>
+                </NavLink>
+              </>
+            )}
+          </nav>
 
-          <NavLink to="/help" onClick={() => setMenu(false)}><BookOpen size={18} />Help Center (KB)</NavLink>
-          <NavLink to="/lost-found" onClick={() => setMenu(false)}><PackageSearch size={18} />Lost &amp; Found</NavLink>
-          <NavLink to="/chat" onClick={() => setMenu(false)}><MessageSquareText size={18} />Campus Assistant</NavLink>
-          <NavLink to="/community" onClick={() => setMenu(false)}><UserRound size={18} />Campus Feed</NavLink>
-          <NavLink to={`${base}/map`} onClick={() => setMenu(false)}><Building2 size={18} />Issues by Block</NavLink>
-          <NavLink to={`${base}/notifications`} onClick={() => setMenu(false)}><Bell size={18} />Notifications</NavLink>
-          <NavLink to={`${base}/account`} onClick={() => setMenu(false)}><UserRound size={18} />My account</NavLink>
-        </nav>
+          <span className="nav-section-label">Campus Services</span>
+          <nav className="sidebar-nav" aria-label="Campus services navigation">
+            <NavLink to="/help" onClick={closeMobileMenu} title="Help Center">
+              <BookOpen size={17} strokeWidth={1.85} />
+              <span>Help Center</span>
+            </NavLink>
+            <NavLink to="/lost-found" onClick={closeMobileMenu} title="Lost & Found">
+              <PackageSearch size={17} strokeWidth={1.85} />
+              <span>Lost &amp; Found</span>
+            </NavLink>
+            <NavLink to="/chat" onClick={closeMobileMenu} title="Campus Assistant">
+              <MessageSquareText size={17} strokeWidth={1.85} />
+              <span>Campus Assistant</span>
+            </NavLink>
+            <NavLink to="/community" onClick={closeMobileMenu} title="Campus Feed">
+              <Users size={17} strokeWidth={1.85} />
+              <span>Campus Feed</span>
+            </NavLink>
+            <NavLink to={`${base}/map`} onClick={closeMobileMenu} title="Issues by Block">
+              <Building2 size={17} strokeWidth={1.85} />
+              <span>Issues by Block</span>
+            </NavLink>
+          </nav>
+
+          <span className="nav-section-label">Account</span>
+          <nav className="sidebar-nav" aria-label="Account navigation">
+            <NavLink to={`${base}/notifications`} onClick={closeMobileMenu} title="Notifications">
+              <Bell size={17} strokeWidth={1.85} />
+              <span>Notifications</span>
+            </NavLink>
+            <NavLink to={`${base}/account`} onClick={closeMobileMenu} title="My Account">
+              <UserRound size={17} strokeWidth={1.85} />
+              <span>My Account</span>
+            </NavLink>
+          </nav>
+        </div>
 
         <div className="sidebar-bottom">
-          <button className="switch-role" onClick={() => void signOut(true)} disabled={signingOut}>
-            <ArrowLeftRight size={16} />Switch account
-          </button>
+          {!collapsed && (
+            <button className="switch-role" onClick={() => void signOut(true)} disabled={signingOut}>
+              <ArrowLeftRight size={14} />
+              <span>Switch account</span>
+            </button>
+          )}
           <div className="sidebar-user">
-            <div className="avatar">{user.name.split(' ').map(part => part[0]).slice(0, 2).join('')}</div>
-            <div>
-              <strong>{user.name}</strong>
-              <span>{roleLabel(workspaceRole)}</span>
-            </div>
-            <button className="icon-btn" onClick={() => void signOut()} disabled={signingOut} aria-label="Sign out">
-              <LogOut size={17} />
+            <div className="avatar" title={`${user.name} (${roleLabel(activeRole)})`}>{initials}</div>
+            {!collapsed && (
+              <div className="sidebar-user-meta">
+                <strong>{user.name}</strong>
+                <span>
+                  <RoleIcon size={11} />
+                  {roleLabel(activeRole)} · {user.isDemo ? 'Demo' : universityConfig.shortName}
+                </span>
+              </div>
+            )}
+            <button
+              className="icon-btn sidebar-logout-btn"
+              onClick={() => void signOut()}
+              disabled={signingOut}
+              aria-label="Sign out"
+              title="Sign out"
+            >
+              <LogOut size={16} />
             </button>
           </div>
         </div>
@@ -150,29 +284,32 @@ export default function PortalLayout({ workspaceRole }: { workspaceRole: Role })
 
       <div className="portal-main">
         <header className="portal-header">
-          <div>
-            <button className="icon-btn menu-toggle" onClick={() => setMenu(true)} aria-label="Open workspace navigation" aria-expanded={menu}>
-              <Menu size={21} />
+          <div className="portal-breadcrumb">
+            <button
+              className="icon-btn menu-toggle"
+              onClick={() => setMenu(true)}
+              aria-label="Open workspace navigation"
+              aria-expanded={menu}
+            >
+              <Menu size={20} />
             </button>
-            <span>{roleLabel(workspaceRole)}</span>
-            <ChevronRight size={14} />
-            <strong>
-              {location.pathname.endsWith('/map') ? 'Issues by Block'
-                : location.pathname.endsWith('/notifications') ? 'Notifications'
-                : location.pathname.includes('/assignments') ? 'Routing & Escalations'
-                : location.pathname.endsWith('/tasks') ? 'Department Queue'
-                : location.pathname.endsWith('/queue') ? 'Mentee Issues'
-                : location.pathname.endsWith('/account') ? 'My Account'
-                : location.pathname.endsWith('/report') ? 'Report an Issue'
-                : location.pathname.endsWith('/complaints') ? (workspaceRole === 'ADMIN' ? 'All Issues' : 'My Issues')
-                : location.pathname.includes('/complaints/') ? 'Issue Details'
-                : 'Overview'}
-            </strong>
+            <Link to={`${base}/dashboard`} className="breadcrumb-root">{universityConfig.shortName} Portal</Link>
+            <ChevronRight size={13} className="breadcrumb-sep" />
+            <span className="breadcrumb-role">{roleLabel(activeRole)}</span>
+            <ChevronRight size={13} className="breadcrumb-sep" />
+            <strong className="breadcrumb-current">{pageTitle}</strong>
           </div>
-          <div>
+          <div className="portal-header-actions">
             <NotificationBell base={base} />
-            <PhaseBadge />
-            <Link className="icon-btn" to={`${base}/account`} aria-label="Account settings"><Settings2 size={18} /></Link>
+            <Link
+              className="header-profile-link"
+              to={`${base}/account`}
+              aria-label="Account settings"
+              title={`${user.name} — Account settings`}
+            >
+              <span className="header-avatar">{initials}</span>
+              <span className="header-user-name">{user.name.split(' ')[0]}</span>
+            </Link>
           </div>
         </header>
         <main className="portal-content" id="main-content"><Outlet /></main>

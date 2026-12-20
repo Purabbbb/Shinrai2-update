@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { ArrowLeft, Loader2, MessageSquareText, Send, ThumbsDown, ThumbsUp, Trash2 } from 'lucide-react';
+import { Loader2, MessageSquareText, Send, ThumbsDown, ThumbsUp, Trash2 } from 'lucide-react';
 import { useAuth } from '../hooks/useAuth';
 import { api } from '../services/api';
 import { formatDate } from '../types/complaints';
@@ -83,14 +83,12 @@ export default function HelpChat() {
   }
 
   return (
-    <main className="portal-content" id="main-content" style={{ maxWidth: '1100px', margin: '0 auto', padding: '1.5rem' }}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1rem', flexWrap: 'wrap', gap: '0.75rem' }}>
+    <div className="mru-service-page">
+      <div className="page-title">
         <div>
-          <Link to={`/${(user?.role || 'student').toLowerCase()}/dashboard`} className="text-link" style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem' }}>
-            <ArrowLeft size={16} /> Back to workspace
-          </Link>
-          <h1 style={{ marginTop: '0.35rem' }}>{universityConfig.shortName} Campus Assistant</h1>
-          <p className="muted">Answers grounded strictly in the university Knowledge Base, handbooks, and department directory.</p>
+          <span className="eyebrow muted">AI KNOWLEDGE ASSISTANT</span>
+          <h1>{universityConfig.shortName} Campus Assistant</h1>
+          <p>Answers grounded strictly in the university Knowledge Base, handbooks, and department directory.</p>
         </div>
         <button type="button" className="btn btn-secondary" onClick={() => setActiveId(null)}>+ New chat</button>
       </div>
@@ -187,6 +185,6 @@ export default function HelpChat() {
           </form>
         </section>
       </div>
-    </main>
+    </div>
   );
 }

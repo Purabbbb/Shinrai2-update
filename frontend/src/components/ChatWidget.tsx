@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { ExternalLink, Loader2, MessageSquareText, Send, Sparkles, X } from 'lucide-react';
 import { useAuth } from '../hooks/useAuth';
 import { api } from '../services/api';
@@ -23,6 +23,7 @@ interface WidgetMessage {
 export function ChatWidget() {
   const { user } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
   const [open, setOpen] = useState(false);
   const [sessionId, setSessionId] = useState<string | undefined>();
   const [input, setInput] = useState('');
@@ -36,7 +37,7 @@ export function ChatWidget() {
     },
   ]);
 
-  if (!user) return null;
+  if (!user || location.pathname.startsWith('/chat')) return null;
 
   const reportBase = user.role === 'FACULTY' || user.role === 'MENTOR' ? '/faculty/report' : '/student/report';
 
@@ -72,114 +73,74 @@ export function ChatWidget() {
   }
 
   return (
-    <div style={{ position: 'fixed', bottom: '1.25rem', right: '1.25rem', zIndex: 90 }}>
+    <div className="mru-chat-launcher">
       {!open ? (
         <button
           type="button"
           onClick={() => setOpen(true)}
-          className="btn btn-primary"
+          className="mru-chat-trigger"
           aria-label="Open Campus Assistant"
-          style={{ borderRadius: '999px', boxShadow: '0 10px 28px rgba(15, 23, 42, 0.22)', padding: '0.75rem 1.1rem' }}
         >
-          <MessageSquareText size={18} />
+          <span className="mru-chat-trigger-badge">
+            <MessageSquareText size={16} />
+          </span>
           <span>Ask {universityConfig.shortName}</span>
         </button>
       ) : (
-        <div
-          role="dialog"
-          aria-label="Campus Assistant Chat"
-          style={{
-            width: 'min(370px, calc(100vw - 2rem))',
-            height: 'min(520px, calc(100vh - 5rem))',
-            background: '#ffffff',
-            borderRadius: '16px',
-            border: '1px solid #e2e8f0',
-            boxShadow: '0 20px 45px rgba(15, 23, 42, 0.22)',
-            display: 'flex',
-            flexDirection: 'column',
-            overflow: 'hidden',
-          }}
-        >
-          <div style={{ background: universityConfig.themePrimaryColor, color: '#fff', padding: '0.85rem 1rem', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-              <Sparkles size={17} />
-              <strong style={{ fontSize: '0.95rem' }}>{universityConfig.shortName} Assistant</strong>
+        <div role="dialog" aria-label="Campus Assistant Chat" className="mru-chat-dialog">
+          <div className="mru-chat-header">
+            <div className="mru-chat-header-title">
+              <Sparkles size={16} />
+              <div>
+                <strong>{universityConfig.shortName} Campus Assistant</strong>
+                <span>Knowledge Base &amp; Support</span>
+              </div>
             </div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-              <Link to="/chat" onClick={() => setOpen(false)} style={{ color: '#fff', opacity: 0.9 }} title="Open full chat">
-                <ExternalLink size={16} />
+            <div className="mru-chat-header-actions">
+              <Link to="/chat" onClick={() => setOpen(false)} title="Open full assistant" aria-label="Open full assistant">
+                <ExternalLink size={15} />
               </Link>
-              <button type="button" onClick={() => setOpen(false)} aria-label="Close assistant" style={{ background: 'transparent', border: 0, color: '#fff', cursor: 'pointer' }}>
-                <X size={18} />
+              <button type="button" onClick={() => setOpen(false)} aria-label="Close assistant">
+                <X size={17} />
               </button>
             </div>
           </div>
 
-          <div style={{ flex: 1, overflowY: 'auto', padding: '0.85rem', display: 'flex', flexDirection: 'column', gap: '0.75rem', background: '#f8fafc' }}>
+          <div className="mru-chat-messages">
             {messages.map(msg => (
-              <div
-                key={msg.id}
-                style={{
-                  alignSelf: msg.role === 'user' ? 'flex-end' : 'flex-start',
-                  maxWidth: '88%',
-                  background: msg.role === 'user' ? universityConfig.themePrimaryColor : '#ffffff',
-                  color: msg.role === 'user' ? '#ffffff' : '#0f172a',
-                  padding: '0.65rem 0.85rem',
-                  borderRadius: '12px',
-                  border: msg.role === 'user' ? 'none' : '1px solid #e2e8f0',
-                  fontSize: '0.875rem',
-                  lineHeight: 1.45,
-                  whiteSpace: 'pre-wrap',
-                }}
-              >
-                {msg.content}
+              <div key={msg.id} className={`mru-chat-bubble ${msg.role === 'user' ? 'is-user' : 'is-assistant'}`}>
+                <div>{msg.content}</div>
                 {msg.citations && msg.citations.length > 0 && (
-                  <div style={{ marginTop: '0.5rem', paddingTop: '0.45rem', borderTop: '1px solid #e2e8f0', fontSize: '0.75rem', color: '#475569' }}>
-                    <strong>Sources:</strong>
+                  <div className="mru-chat-citations">
+                    <strong>Sources</strong>
                     {msg.citations.map((c, idx) => (
                       <div key={idx}>• {c.title}</div>
                     ))}
                   </div>
                 )}
                 {msg.role === 'assistant' && msg.id !== 'welcome' && (
-                  <div style={{ marginTop: '0.5rem' }}>
-                    <button
-                      type="button"
-                      onClick={() => handoffToTicket(msg)}
-                      style={{
-                        background: 'transparent',
-                        border: '1px solid #cbd5e1',
-                        borderRadius: '6px',
-                        padding: '0.25rem 0.5rem',
-                        fontSize: '0.75rem',
-                        cursor: 'pointer',
-                        color: '#0f766e',
-                        fontWeight: 600,
-                      }}
-                    >
-                      This didn’t help — Raise a ticket
-                    </button>
-                  </div>
+                  <button type="button" className="mru-chat-handoff" onClick={() => handoffToTicket(msg)}>
+                    Raise a ticket instead
+                  </button>
                 )}
               </div>
             ))}
             {busy && (
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', fontSize: '0.82rem', color: '#64748b' }}>
+              <div className="mru-chat-loading">
                 <Loader2 size={14} className="spin" /> Searching Knowledge Base…
               </div>
             )}
           </div>
 
-          <form onSubmit={ask} style={{ padding: '0.65rem', borderTop: '1px solid #e2e8f0', display: 'flex', gap: '0.5rem', background: '#fff' }}>
+          <form onSubmit={ask} className="mru-chat-form">
             <input
               value={input}
               onChange={e => setInput(e.target.value)}
-              placeholder="Ask in English or Hinglish..."
+              placeholder="Ask in English or Hinglish…"
               maxLength={1000}
-              style={{ flex: 1, padding: '0.5rem 0.7rem', border: '1px solid #cbd5e1', borderRadius: '8px', fontSize: '0.875rem' }}
             />
-            <button type="submit" className="btn btn-primary" disabled={busy || !input.trim()} style={{ padding: '0.5rem 0.75rem' }}>
-              <Send size={16} />
+            <button type="submit" className="mru-chat-send" disabled={busy || !input.trim()} aria-label="Send message">
+              <Send size={15} />
             </button>
           </form>
         </div>

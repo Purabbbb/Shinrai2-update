@@ -5,28 +5,32 @@ import { universityConfig } from '../universityConfig.js';
 import { hashPassword, verifyPassword } from './password.js';
 
 const departments = [
-  { code: 'FACILITIES', name: 'Campus Facilities & Maintenance', contactEmail: 'facilities@manavratna.edu.in', officeLocation: 'Ground Floor, Utility Block', officeHours: 'Mon-Sat 8:30 AM - 6:00 PM' },
-  { code: 'IT_AV', name: 'IT & Audio-Visual Support', contactEmail: 'ithelp@manavratna.edu.in', officeLocation: 'Room 104, Academic Block A', officeHours: 'Mon-Sat 8:30 AM - 6:30 PM' },
-  { code: 'ERP_ACADEMIC', name: 'ERP & Academic Systems Cell', contactEmail: 'erp@manavratna.edu.in', officeLocation: 'Room 202, Admin Block', officeHours: 'Mon-Fri 9:00 AM - 5:30 PM' },
-  { code: 'REGISTRAR', name: 'Registrar / Admin Office', contactEmail: 'registrar@manavratna.edu.in', officeLocation: '1st Floor, Admin Block', officeHours: 'Mon-Fri 9:30 AM - 5:00 PM' },
-  { code: 'HOUSEKEEPING', name: 'Housekeeping & Water Services', contactEmail: 'housekeeping@manavratna.edu.in', officeLocation: 'Utility Annex', officeHours: 'Daily 7:00 AM - 7:00 PM' },
-  { code: 'HOSTEL', name: 'Hostel Administration', contactEmail: 'hostel@manavratna.edu.in', officeLocation: 'Warden Office, Hostel Complex', officeHours: 'Daily 8:00 AM - 9:00 PM' },
-  { code: 'CAMPUS_SERVICES', name: 'Library, Transport & Campus Services', contactEmail: 'services@manavratna.edu.in', officeLocation: 'Central Library Ground Floor', officeHours: 'Mon-Sat 8:30 AM - 6:00 PM' },
-  { code: 'SECURITY', name: 'Campus Security & Safety Office', contactEmail: 'security@manavratna.edu.in', officeLocation: 'Main Gate Security Cabin', officeHours: '24x7' },
-  { code: 'WELFARE', name: 'Academic & Student Welfare Cell', contactEmail: 'welfare@manavratna.edu.in', officeLocation: 'Room 112, Student Center', officeHours: 'Mon-Fri 9:30 AM - 5:00 PM' },
+  { code: 'FACILITIES', name: 'Campus Facilities & Maintenance', contactEmail: 'facilities@manavrachna.edu.in', officeLocation: 'Ground Floor, Utility Block', officeHours: 'Mon-Sat 8:30 AM - 6:00 PM' },
+  { code: 'IT_AV', name: 'IT & Audio-Visual Support', contactEmail: 'ithelp@manavrachna.edu.in', officeLocation: 'Room 104, Academic Block A', officeHours: 'Mon-Sat 8:30 AM - 6:30 PM' },
+  { code: 'ERP_ACADEMIC', name: 'ERP & Academic Systems Cell', contactEmail: 'erp@manavrachna.edu.in', officeLocation: 'Room 202, Admin Block', officeHours: 'Mon-Fri 9:00 AM - 5:30 PM' },
+  { code: 'REGISTRAR', name: 'Registrar / Admin Office', contactEmail: 'registrar@manavrachna.edu.in', officeLocation: '1st Floor, Admin Block', officeHours: 'Mon-Fri 9:30 AM - 5:00 PM' },
+  { code: 'HOUSEKEEPING', name: 'Housekeeping & Water Services', contactEmail: 'housekeeping@manavrachna.edu.in', officeLocation: 'Utility Annex', officeHours: 'Daily 7:00 AM - 7:00 PM' },
+  { code: 'HOSTEL', name: 'Hostel Administration', contactEmail: 'hostel@manavrachna.edu.in', officeLocation: 'Warden Office, Hostel Complex', officeHours: 'Daily 8:00 AM - 9:00 PM' },
+  { code: 'CAMPUS_SERVICES', name: 'Library, Transport & Campus Services', contactEmail: 'services@manavrachna.edu.in', officeLocation: 'Central Library Ground Floor', officeHours: 'Mon-Sat 8:30 AM - 6:00 PM' },
+  { code: 'SECURITY', name: 'Campus Security & Safety Office', contactEmail: 'security@manavrachna.edu.in', officeLocation: 'Main Gate Security Cabin', officeHours: '24x7' },
+  { code: 'WELFARE', name: 'Academic & Student Welfare Cell', contactEmail: 'welfare@manavrachna.edu.in', officeLocation: 'Room 112, Student Center', officeHours: 'Mon-Fri 9:30 AM - 5:00 PM' },
   { code: 'GENERAL', name: 'University General Helpdesk', contactEmail: universityConfig.supportEmail, officeLocation: 'Main Reception, Admin Block', officeHours: 'Mon-Sat 9:00 AM - 5:30 PM' },
 ];
 
 const blocks = [
-  { code: 'BLK-A', name: 'Academic Block A', floors: ['Ground Floor', '1st Floor', '2nd Floor', '3rd Floor'] },
-  { code: 'BLK-B', name: 'Academic Block B', floors: ['Ground Floor', '1st Floor', '2nd Floor', '3rd Floor'] },
-  { code: 'ENG-W', name: 'Engineering & Lab Wing', floors: ['Ground Floor', '1st Floor', '2nd Floor'] },
+  { code: 'BLK-G', name: 'G Block', floors: ['Ground Floor', '1st Floor', '2nd Floor', '3rd Floor'] },
+  { code: 'BLK-H', name: 'H Block', floors: ['Ground Floor', '1st Floor', '2nd Floor', '3rd Floor'] },
+  { code: 'BLK-IJ', name: 'I and J Block', floors: ['Ground Floor', '1st Floor', '2nd Floor', '3rd Floor'] },
+  { code: 'BLK-K', name: 'K Block', floors: ['Ground Floor', '1st Floor', '2nd Floor', '3rd Floor'] },
+  { code: 'BLK-L', name: 'L Block', floors: ['Ground Floor', '1st Floor', '2nd Floor', '3rd Floor'] },
+  { code: 'BLK-MN', name: 'M and N Block', floors: ['Ground Floor', '1st Floor', '2nd Floor', '3rd Floor'] },
+  { code: 'BH-MESS', name: 'Boys Hostel and Mess', floors: ['Ground Floor', '1st Floor', '2nd Floor', '3rd Floor', 'Mess Hall'] },
+  { code: 'GH-MESS', name: 'Girls Hostel and Mess', floors: ['Ground Floor', '1st Floor', '2nd Floor', '3rd Floor', 'Mess Hall'] },
   { code: 'LIB', name: 'Central Library', floors: ['Ground Floor', '1st Floor', '2nd Floor'] },
-  { code: 'BH-1', name: 'Boys Hostel 1', floors: ['Ground Floor', '1st Floor', '2nd Floor', '3rd Floor'] },
-  { code: 'GH-1', name: 'Girls Hostel 1', floors: ['Ground Floor', '1st Floor', '2nd Floor', '3rd Floor'] },
   { code: 'ADM', name: 'Admin & Registrar Block', floors: ['Ground Floor', '1st Floor', '2nd Floor'] },
-  { code: 'CAFE', name: 'Cafeteria & Student Center', floors: ['Ground Floor', '1st Floor'] },
 ];
+
+const LEGACY_BLOCK_CODES = ['BLK-A', 'BLK-B', 'ENG-W', 'BH-1', 'GH-1', 'CAFE'];
 
 const issueTypeDefs = [
   // Classroom & Facilities
@@ -113,7 +117,7 @@ const issueTypeDefs = [
     slaHours: 12,
     locationRequired: false,
     quickFixChecklist: ['Try signing in via an incognito/private browser window.', 'Ensure you are using your full university email address.'],
-    extraFields: [{ key: 'accountEmail', label: 'University Email / Username', type: 'text', required: true, placeholder: 'name@manavratna.edu.in' }],
+    extraFields: [{ key: 'accountEmail', label: 'University Email / Username', type: 'text', required: true, placeholder: 'name@manavrachna.edu.in' }],
   },
   // ERP & Academic Systems
   {
@@ -279,19 +283,21 @@ export async function seedConfiguration() {
   const deptMap = new Map<string, any>();
   for (const department of departments) {
     const now = new Date();
+    const { contactEmail, ...deptRest } = department;
     const doc = await Department.findOneAndUpdate(
       { code: department.code },
-      { $setOnInsert: { ...department, categories: [], active: true, createdAt: now, updatedAt: now } },
+      { $set: { contactEmail }, $setOnInsert: { ...deptRest, categories: [], active: true, createdAt: now, updatedAt: now } },
       { upsert: true, new: true, timestamps: false },
     );
     deptMap.set(department.code, doc);
   }
 
+  await CampusBlock.updateMany({ code: { $in: LEGACY_BLOCK_CODES } }, { $set: { active: false } });
   for (const block of blocks) {
     const now = new Date();
     await CampusBlock.updateOne(
       { code: block.code },
-      { $setOnInsert: { ...block, active: true, createdAt: now, updatedAt: now } },
+      { $set: { name: block.name, floors: block.floors, active: true }, $setOnInsert: { code: block.code, createdAt: now, updatedAt: now } },
       { upsert: true, timestamps: false },
     );
   }
@@ -358,6 +364,17 @@ export async function seedDemoData() {
     });
   };
 
+  // Migrate legacy @manavratna.* user emails to @manavrachna.*
+  const legacyUsers = await User.find({ email: /@manavratna\./i });
+  for (const legacyUser of legacyUsers) {
+    const nextEmail = legacyUser.email.replace(/@manavratna\./i, '@manavrachna.');
+    const conflict = await User.findOne({ email: nextEmail });
+    if (!conflict) {
+      legacyUser.email = nextEmail;
+      await legacyUser.save();
+    }
+  }
+
   // Mentors
   const mentor1 = await ensureUser({ name: 'Dr. Priya Nair', email: `mentor@${domain}`, role: 'MENTOR', employeeId: 'FAC-201', department: 'Computer Science', designation: 'Associate Professor & Mentor' });
   const mentor2 = await ensureUser({ name: 'Prof. Rajesh Kulkarni', email: `mentor2@${domain}`, role: 'MENTOR', employeeId: 'FAC-202', department: 'Electronics', designation: 'Assistant Professor & Mentor' });
@@ -368,6 +385,7 @@ export async function seedDemoData() {
     { name: 'Ananya Singh', email: `student2@${domain}`, enrollmentNumber: 'MRU2024002', program: 'B.Tech CSE', year: '2nd Year', department: 'Computer Science', hostelOrDayScholar: 'DAY_SCHOLAR', mentorId: mentor1._id },
     { name: 'Rohan Mehta', email: `student3@${domain}`, enrollmentNumber: 'MRU2024003', program: 'B.Tech ECE', year: '3rd Year', department: 'Electronics', hostelOrDayScholar: 'HOSTEL', mentorId: mentor2._id },
     { name: 'Ishita Verma', email: `student4@${domain}`, enrollmentNumber: 'MRU2024004', program: 'MBA', year: '1st Year', department: 'Management', hostelOrDayScholar: 'DAY_SCHOLAR', mentorId: mentor2._id },
+    { name: 'Purab Bhatia', email: `purab@${domain}`, enrollmentNumber: '2K23CSUN01267', program: 'B.Tech CSE (AIML)', year: '3rd Year', department: 'Computer Science', hostelOrDayScholar: 'DAY_SCHOLAR', mentorId: mentor1._id },
   ];
   for (const s of studentSeeds) await ensureUser({ ...s, role: 'STUDENT' });
 

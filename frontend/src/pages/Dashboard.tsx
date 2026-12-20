@@ -47,7 +47,7 @@ export default function Dashboard() {
         <h3>Bulk Import Student → Mentor Mapping (CSV)</h3>
         <p className="muted" style={{ fontSize: '0.85rem', marginBottom: '0.5rem' }}>Paste CSV lines: <code>studentEmail,mentorEmail</code></p>
         <form onSubmit={importMentors} style={{ display: 'grid', gap: '0.5rem' }}>
-          <textarea rows={3} value={csv} onChange={e => setCsv(e.target.value)} placeholder="student@manavratna.demo,mentor@manavratna.demo" required />
+          <textarea rows={3} value={csv} onChange={e => setCsv(e.target.value)} placeholder="student@manavrachna.demo,mentor@manavrachna.demo" required />
           <button type="submit" className="btn btn-primary btn-small" style={{ justifySelf: 'start' }}>Import Mentor Mapping</button>
         </form>
         {importResult && (

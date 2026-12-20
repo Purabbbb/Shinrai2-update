@@ -3,6 +3,7 @@ export interface UniversityBranding {
   shortName: string;
   tagline: string;
   logoPath: string;
+  logoDarkPath: string;
   themePrimaryColor: string;
   themeAccentColor: string;
   allowedEmailDomains: string[];
@@ -10,20 +11,16 @@ export interface UniversityBranding {
 }
 
 export const universityConfig: UniversityBranding = {
-  // PLACEHOLDER: Confirm exact university name spelling
-  name: import.meta.env.VITE_UNIVERSITY_NAME || 'Manavratna University',
-  // PLACEHOLDER: Confirm short name
+  name: 'Manav Rachna University',
   shortName: import.meta.env.VITE_UNIVERSITY_SHORT_NAME || 'MRU',
   tagline: import.meta.env.VITE_UNIVERSITY_TAGLINE || 'Campus Help, Issue Resolution & Knowledge Portal',
-  // PLACEHOLDER: Replace with official logo path
-  logoPath: import.meta.env.VITE_UNIVERSITY_LOGO_PATH || '/brand/university-logo.svg',
-  // PLACEHOLDER: Confirm brand colors (clean teal default)
-  themePrimaryColor: import.meta.env.VITE_THEME_PRIMARY_COLOR || '#0D9488',
-  themeAccentColor: import.meta.env.VITE_THEME_ACCENT_COLOR || '#0F766E',
-  // PLACEHOLDER: Confirm allowed university email domain(s)
-  allowedEmailDomains: (import.meta.env.VITE_ALLOWED_EMAIL_DOMAINS || 'manavratna.edu.in,mru.edu.in')
+  logoPath: '/brand/mru-logo-color.webp',
+  logoDarkPath: '/brand/mru-logo.png',
+  themePrimaryColor: '#0F2447',
+  themeAccentColor: '#B91C2E',
+  allowedEmailDomains: (import.meta.env.VITE_ALLOWED_EMAIL_DOMAINS || 'manavrachna.edu.in,mru.edu.in')
     .split(',')
     .map((d: string) => d.trim().toLowerCase())
     .filter(Boolean),
-  supportEmail: import.meta.env.VITE_SUPPORT_EMAIL || 'helpdesk@manavratna.edu.in',
+  supportEmail: import.meta.env.VITE_SUPPORT_EMAIL || 'helpdesk@manavrachna.edu.in',
 };

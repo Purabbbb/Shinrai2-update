@@ -6,16 +6,23 @@ import { universityConfig } from '../universityConfig';
 export function Brand({ compact = false }: { compact?: boolean }) {
   return (
     <Link to="/" className={`brand ${compact ? 'brand-compact' : ''}`} aria-label={`${universityConfig.name} home`}>
-      <img className="brand-logo" src={universityConfig.logoPath} alt={`${universityConfig.name} Campus Helpdesk`} />
+      {compact ? (
+        <img className="brand-logo-mark" src="/brand/mru-favicon.png" alt={universityConfig.shortName} />
+      ) : (
+        <span className="brand-lockup">
+          <img className="brand-logo" src={universityConfig.logoPath} alt={`${universityConfig.name} logo`} />
+          <span className="brand-sub">Campus Helpdesk</span>
+        </span>
+      )}
     </Link>
   );
 }
 
 export function Spinner({ label = 'Loading your workspace…' }: { label?: string }) {
-  return <div className="loading-state" role="status"><Loader2 className="spin" size={25} /><span>{label}</span></div>;
+  return <div className="loading-state" role="status"><Loader2 className="spin" size={22} /><span>{label}</span></div>;
 }
 
-export function PhaseBadge({ children = `${universityConfig.shortName} Campus Portal` }: { children?: ReactNode }) {
+export function PhaseBadge({ children = `${universityConfig.name}` }: { children?: ReactNode }) {
   return <span className="phase-badge"><span />{children}</span>;
 }
 

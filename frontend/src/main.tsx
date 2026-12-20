@@ -15,5 +15,6 @@ import './community.css';
 import './motion.css';
 import './editorial.css';
 import './notifications.css';
+import './mru-design.css';
 
 ReactDOM.createRoot(document.getElementById('root')!).render(<React.StrictMode><BrowserRouter><ToastProvider><AuthProvider><App /></AuthProvider></ToastProvider></BrowserRouter></React.StrictMode>);

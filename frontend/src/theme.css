@@ -1,26 +1,63 @@
-/* SHINRAI editorial design tokens. All application surfaces share this palette. */
+/* Manav Rachna University — Institutional SaaS Design Tokens */
 :root {
-  --canvas: #DECFB5;
-  --cream: #F0E7D5;
-  --beige: #D1BD9D;
-  --olive: #463E23;
-  --ink: #30220D;
-  --secondary: #604F32;
-  --terracotta: #884C22;
-  --earth: #A08864;
-  --paper: #F7F1E5;
-  --rule: rgba(48, 34, 13, .15);
-  --rule-strong: rgba(48, 34, 13, .35);
-  --wash: rgba(96, 79, 50, .065);
-  --inverse-rule: rgba(247, 241, 229, .25);
-  --olive-wash: #E5E2CE;
-  --clay-wash: #EFDDC9;
-  --scrim: rgba(48, 34, 13, .58);
-  --font-display: 'Cormorant Garamond', 'Baskerville Old Face', Georgia, serif;
-  --font-body: 'Inter', 'Segoe UI', sans-serif;
-  --radius-panel: 4px;
+  /* Core MRU Brand Palette */
+  --mru-navy: #0F2447;
+  --mru-navy-dark: #0A1830;
+  --mru-navy-soft: #1B3664;
+  --mru-navy-tint: #EEF2F7;
+  --mru-red: #B91C2E;
+  --mru-red-hover: #991B2B;
+  --mru-red-tint: #FDF2F3;
+  --mru-gold: #C9971A;
+  --mru-gold-tint: #FEF9EC;
+  --mru-green: #16794C;
+  --mru-green-tint: #ECFDF5;
+
+  /* Neutral Surfaces & Text */
+  --canvas: #F8FAFC;
+  --surface: #FFFFFF;
+  --surface-muted: #F1F5F9;
+  --ink: #0F172A;
+  --secondary: #475569;
+  --muted: #64748B;
+  --rule: #E2E8F0;
+  --rule-strong: #CBD5E1;
+  --wash: rgba(15, 36, 71, 0.045);
+  --inverse-rule: rgba(255, 255, 255, 0.16);
+  --scrim: rgba(15, 23, 42, 0.5);
+
+  /* Semantic Status Tokens */
+  --status-success: #16794C;
+  --status-success-bg: #ECFDF5;
+  --status-warning: #B45309;
+  --status-warning-bg: #FEF9EC;
+  --status-error: #B91C2E;
+  --status-error-bg: #FDF2F3;
+  --status-info: #1D4ED8;
+  --status-info-bg: #EFF6FF;
+
+  /* Legacy Token Aliases (mapped cleanly to MRU system for secondary pages) */
+  --cream: #F1F5F9;
+  --beige: #E2E8F0;
+  --olive: var(--mru-navy);
+  --terracotta: var(--mru-red);
+  --earth: var(--muted);
+  --paper: var(--surface);
+  --olive-wash: var(--mru-navy-tint);
+  --clay-wash: var(--mru-red-tint);
+
+  /* Typography */
+  --font-display: 'DM Serif Display', Georgia, serif;
+  --font-body: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+
+  /* Radii & Shadows */
+  --radius-panel: 10px;
   --radius-control: 8px;
-  --ease-editorial: cubic-bezier(.2, .65, .3, 1);
-  --space-section: clamp(48px, 7vw, 108px);
+  --radius-sm: 6px;
+  --shadow-xs: 0 1px 2px rgba(15, 23, 42, 0.04);
+  --shadow-sm: 0 1px 3px rgba(15, 23, 42, 0.06), 0 1px 2px rgba(15, 23, 42, 0.04);
+  --shadow-md: 0 8px 24px rgba(15, 23, 42, 0.08);
+  --ease-editorial: cubic-bezier(0.2, 0.65, 0.3, 1);
+  --space-section: clamp(32px, 5vw, 64px);
   color-scheme: light;
 }

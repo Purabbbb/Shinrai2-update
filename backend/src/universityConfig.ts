@@ -24,22 +24,16 @@ function parseDomains(raw: string | undefined, fallback: string[]): string[] {
 }
 
 export const universityConfig: UniversityConfig = {
-  // PLACEHOLDER: Confirm exact official spelling
-  name: process.env.UNIVERSITY_NAME || 'Manavratna University',
-  // PLACEHOLDER: Confirm short name / acronym
+  name: process.env.UNIVERSITY_NAME || 'Manav Rachna University',
   shortName: process.env.UNIVERSITY_SHORT_NAME || 'MRU',
   tagline: process.env.UNIVERSITY_TAGLINE || 'Campus Help, Issue Resolution & Knowledge Portal',
-  // PLACEHOLDER: Replace with official university logo asset path
-  logoPath: process.env.UNIVERSITY_LOGO_PATH || '/brand/university-logo.svg',
-  // PLACEHOLDER: Confirm official brand colors (defaults to clean teal)
-  themePrimaryColor: process.env.THEME_PRIMARY_COLOR || '#0D9488',
-  themeAccentColor: process.env.THEME_ACCENT_COLOR || '#0F766E',
-  // PLACEHOLDER: Confirm official university email domain(s)
-  allowedEmailDomains: parseDomains(process.env.ALLOWED_EMAIL_DOMAINS, ['manavratna.edu.in', 'mru.edu.in']),
-  demoEmailDomain: 'manavratna.demo',
+  logoPath: process.env.UNIVERSITY_LOGO_PATH || '/brand/mru-logo-color.webp',
+  themePrimaryColor: process.env.THEME_PRIMARY_COLOR || '#0F2447',
+  themeAccentColor: process.env.THEME_ACCENT_COLOR || '#B91C2E',
+  allowedEmailDomains: parseDomains(process.env.ALLOWED_EMAIL_DOMAINS, ['manavrachna.edu.in', 'manavrachna.com', 'mru.edu.in']),
+  demoEmailDomain: 'manavrachna.demo',
   issuePrefix: process.env.ISSUE_ID_PREFIX || 'MRU',
-  // PLACEHOLDER: Confirm official campus helpdesk email
-  supportEmail: process.env.SUPPORT_EMAIL || 'helpdesk@manavratna.edu.in',
+  supportEmail: process.env.SUPPORT_EMAIL || 'helpdesk@manavrachna.edu.in',
 };
 
 export function isAllowedUniversityEmail(email: string, allowDemo = false): boolean {

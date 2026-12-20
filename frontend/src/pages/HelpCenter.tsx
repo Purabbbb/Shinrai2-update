@@ -1,6 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { Link } from 'react-router-dom';
-import { ArrowLeft, BookOpen, Plus, Search, ThumbsDown, ThumbsUp, Upload } from 'lucide-react';
+import { BookOpen, Plus, Search, ThumbsDown, ThumbsUp, Upload } from 'lucide-react';
 import { useToast } from '../components/ui';
 import { useAuth } from '../hooks/useAuth';
 import { api } from '../services/api';
@@ -91,14 +90,12 @@ export default function HelpCenter() {
   const groups = [...new Set(articles.map(a => a.issueGroup))];
 
   return (
-    <main className="portal-content" id="main-content" style={{ maxWidth: '1100px', margin: '0 auto', padding: '1.5rem' }}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.75rem', marginBottom: '1rem' }}>
+    <div className="mru-service-page">
+      <div className="page-title">
         <div>
-          <Link to={`/${(user?.role || 'student').toLowerCase()}/dashboard`} className="text-link" style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem' }}>
-            <ArrowLeft size={16} /> Back to workspace
-          </Link>
-          <h1 style={{ marginTop: '0.35rem' }}>University Help Center</h1>
-          <p className="muted">Find step-by-step solutions before raising a ticket.</p>
+          <span className="eyebrow muted">SELF-SERVICE KNOWLEDGE BASE</span>
+          <h1>University Help Center</h1>
+          <p>Find step-by-step solutions before raising a ticket.</p>
         </div>
         {canEdit && (
           <button type="button" className="btn btn-primary" onClick={() => setShowCreate(!showCreate)}>
@@ -176,6 +173,6 @@ export default function HelpCenter() {
           </article>
         )}
       </div>
-    </main>
+    </div>
   );
 }

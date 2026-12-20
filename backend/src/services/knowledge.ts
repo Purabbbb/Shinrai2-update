@@ -222,7 +222,7 @@ const sampleArticles = [
     group: 'Safety & Security',
     audience: 'BOTH',
     tags: ['ragging', 'harassment', 'counselling', 'confidential', 'safety'],
-    body: `[Sample University Guide]\n\nManavratna University maintains a zero-tolerance policy toward ragging and harassment.\n- Issues submitted under "Harassment / Ragging (Confidential)" or "Academic Grievance / Counselling (Confidential)" are hidden from all public feeds and bypass peer/mentor queues.\n- Only the designated Welfare/Security Head and University Administration can view these cases.\n- For immediate physical emergencies, contact the 24x7 Main Gate Security Office.`,
+    body: `[Sample University Guide]\n\nManav Rachna University maintains a zero-tolerance policy toward ragging and harassment.\n- Issues submitted under "Harassment / Ragging (Confidential)" or "Academic Grievance / Counselling (Confidential)" are hidden from all public feeds and bypass peer/mentor queues.\n- Only the designated Welfare/Security Head and University Administration can view these cases.\n- For immediate physical emergencies, contact the 24x7 Main Gate Security Office.`,
   },
 ];
 

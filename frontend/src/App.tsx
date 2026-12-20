@@ -91,18 +91,20 @@ export default function App() {
         <Route path="/register" element={<Auth register />} />
 
         <Route element={<AuthRequired />}>
-          <Route path="/help" element={<HelpCenter />} />
-          <Route path="/lost-found" element={<LostFound />} />
-          <Route path="/chat" element={<HelpChat />} />
-          <Route path="/community" element={<CommunityLayout />}>
-            <Route index element={<CommunityFeed />} />
-            <Route path="grievances" element={<CommunityFeed grievances />} />
-            <Route path="discover" element={<CommunityDiscover />} />
-            <Route path="reports/:id" element={<CommunityDetail />} />
-            <Route path="report" element={<CommunityCreate />} />
-            <Route path="profile" element={<CommunityProfile />} />
-            <Route path="profile/:id" element={<CommunityProfile />} />
-            <Route path="notifications" element={<CommunityNotifications />} />
+          <Route element={<PortalLayout />}>
+            <Route path="/help" element={<HelpCenter />} />
+            <Route path="/lost-found" element={<LostFound />} />
+            <Route path="/chat" element={<HelpChat />} />
+            <Route path="/community" element={<CommunityLayout />}>
+              <Route index element={<CommunityFeed />} />
+              <Route path="grievances" element={<CommunityFeed grievances />} />
+              <Route path="discover" element={<CommunityDiscover />} />
+              <Route path="reports/:id" element={<CommunityDetail />} />
+              <Route path="report" element={<CommunityCreate />} />
+              <Route path="profile" element={<CommunityProfile />} />
+              <Route path="profile/:id" element={<CommunityProfile />} />
+              <Route path="notifications" element={<CommunityNotifications />} />
+            </Route>
           </Route>
         </Route>
 

@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowLeft, CheckCircle2, PackageSearch, Plus, ShieldCheck } from 'lucide-react';
+import { CheckCircle2, PackageSearch, Plus, ShieldCheck } from 'lucide-react';
 import { useToast } from '../components/ui';
 import { useAuth } from '../hooks/useAuth';
 import { api } from '../services/api';
@@ -86,14 +86,12 @@ export default function LostFound() {
   const reportBase = user?.role === 'FACULTY' || user?.role === 'MENTOR' ? '/faculty/report' : '/student/report';
 
   return (
-    <main className="portal-content" id="main-content" style={{ maxWidth: '1100px', margin: '0 auto', padding: '1.5rem' }}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.75rem', marginBottom: '1rem' }}>
+    <div className="mru-service-page">
+      <div className="page-title">
         <div>
-          <Link to={`/${(user?.role || 'student').toLowerCase()}/dashboard`} className="text-link" style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem' }}>
-            <ArrowLeft size={16} /> Back to workspace
-          </Link>
-          <h1 style={{ marginTop: '0.35rem' }}>Campus Lost &amp; Found</h1>
-          <p className="muted">In-app contact only — personal phone numbers are never published.</p>
+          <span className="eyebrow muted">CAMPUS SECURITY &amp; RECOVERY</span>
+          <h1>Campus Lost &amp; Found</h1>
+          <p>In-app contact only — personal phone numbers are never published.</p>
         </div>
         <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
           <Link to={`${reportBase}?category=${encodeURIComponent('ID Card Lost / Damaged / Reissue')}`} className="btn btn-secondary">
@@ -203,6 +201,6 @@ export default function LostFound() {
           </div>
         ))}
       </div>
-    </main>
+    </div>
   );
 }
