@@ -7,6 +7,7 @@ import { CampusBlock, IssueType } from '../models/campus.js';
 import { Department, SlaRule, User } from '../models/index.js';
 import { findVisibleComplaint } from '../services/complaintAccess.js';
 import { analyticsOverview } from '../services/analytics.js';
+import { getAiFeedbackSummary, getHotspots, recordAiOverride } from '../services/aiFeedback.js';
 import { pagedComplaints } from '../services/complaintQueries.js';
 import { presentComplaints } from '../services/related.js';
 import { availableOfficers, checkVersion, commandHash, commitWork, replayCommand } from '../services/work.js';
@@ -109,6 +110,18 @@ adminRouter.get('/analytics/overview', ...access, asyncHandler(async (req, res) 
   res.json(await analyticsOverview(query.days));
 }));
 
+adminRouter.get('/admin/ai-feedback', ...access, asyncHandler(async (_req, res) => {
+  res.json(await getAiFeedbackSummary());
+}));
+
+adminRouter.get('/admin/hotspots', ...access, asyncHandler(async (req, res) => {
+  const query = z.object({
+    windowDays: z.coerce.number().int().min(1).max(30).default(7),
+    baselineDays: z.coerce.number().int().min(7).max(90).default(30),
+  }).strict().parse(req.query);
+  res.json(await getHotspots(query.windowDays, query.baselineDays));
+}));
+
 adminRouter.get('/admin/complaints/:id', ...access, asyncHandler(async (req, res) => {
   const complaint = await findVisibleComplaint(req);
   const root = complaint.parentComplaintId || complaint._id;
@@ -128,6 +141,7 @@ adminRouter.get('/admin/complaints/:id', ...access, asyncHandler(async (req, res
 adminRouter.post('/complaints/:id/admin-update', ...access, asyncHandler(async (req, res) => {
   const body = z.discriminatedUnion('action', [
     z.object({ ...commandFields, action: z.literal('PRIORITY'), priority: z.enum(['HIGH', 'MEDIUM', 'LOW']), reason: z.string().trim().min(5).max(1000) }).strict(),
+    z.object({ ...commandFields, action: z.literal('CATEGORY'), category: z.string().trim().min(2).max(100), reason: z.string().trim().min(5).max(1000) }).strict(),
     z.object({ ...commandFields, action: z.literal('DEPARTMENT'), departmentId: objectId, reason: z.string().trim().min(5).max(1000) }).strict(),
     z.object({ ...commandFields, action: z.literal('ESCALATE'), reason: z.string().trim().min(5).max(1000) }).strict(),
   ]).parse(req.body);
@@ -150,6 +164,9 @@ adminRouter.post('/complaints/:id/admin-update', ...access, asyncHandler(async (
     if (!rule) throw new ApiError(409, 'Configure the priority SLA rule first.');
     changes = { urgencyLevel: body.priority, priorityOverride: { ...audit, level: body.priority }, slaDeadline: new Date(+complaint.createdAt + rule.hours * 3600000) };
     message = `Priority changed to ${body.priority}. ${body.reason}`;
+  } else if (body.action === 'CATEGORY') {
+    changes = { category: body.category };
+    message = `Category changed to ${body.category}. ${body.reason}`;
   } else if (body.action === 'DEPARTMENT') {
     const department = await Department.findById(body.departmentId);
     if (!department) throw new ApiError(400, 'Choose an existing department.');
@@ -161,6 +178,15 @@ adminRouter.post('/complaints/:id/admin-update', ...access, asyncHandler(async (
   }
 
   const result = await commitWork(complaint, body, hash, changes, [{ type: body.action === 'ESCALATE' ? 'ESCALATED' : `${body.action}_CHANGED`, message, actorId: actor._id, actorRole: 'ADMIN' }]);
+  if (body.action === 'PRIORITY' || body.action === 'CATEGORY') {
+    await recordAiOverride({
+      complaint,
+      finalCategory: body.action === 'CATEGORY' ? body.category : complaint.category,
+      finalPriority: body.action === 'PRIORITY' ? body.priority : complaint.urgencyLevel,
+      actorId: actor._id,
+      actorRole: 'ADMIN',
+    });
+  }
   res.json({ complaint: (await presentComplaints([result.complaint]))[0] });
 }));
 

@@ -14,12 +14,29 @@ interface UnansweredData {
   topQuestions: { question: string; count: number }[];
 }
 
+interface AiFeedbackData {
+  totalAnalyzed: number;
+  totalOverrides: number;
+  overallAgreementRate: number;
+  mostOverriddenCategories: { category: string; total: number; overridden: number; agreementRate: number }[];
+  confusionPairs: { pair: string; count: number }[];
+}
+
+interface HotspotsData {
+  windowDays: number;
+  baselineDays: number;
+  spikes: { blockName: string; category: string; recentCount: number; baselineAverage: number; multiplier: number }[];
+  topActivity: { blockName: string; category: string; recentCount: number; baselineAverage: number; multiplier: number; isSpike: boolean }[];
+}
+
 export default function AdminDashboard() {
   const [days, setDays] = useState(30);
   const toast = useToast();
   const resource = useResource<Analytics>(`/analytics/overview?days=${days}`, { pollMs: 5000 });
   const unanswered = useResource<UnansweredData>('/chat/admin/unanswered', { pollMs: 10000 });
   const indexStatus = useResource<{ publishedArticles: number; indexedChunks: number }>('/knowledge/index-status', { pollMs: 10000 });
+  const aiFeedback = useResource<AiFeedbackData>('/admin/ai-feedback', { pollMs: 15000 });
+  const hotspots = useResource<HotspotsData>('/admin/hotspots', { pollMs: 15000 });
   useEffect(() => { window.addEventListener('shinrai:demo-loaded', resource.refresh); return () => window.removeEventListener('shinrai:demo-loaded', resource.refresh); }, [resource.refresh]);
   const config = useResource<AdminConfig>('/admin/config');
   const data = resource.data;
@@ -122,6 +139,46 @@ export default function AdminDashboard() {
               </div>
             ) : <p className="muted">No unanswered chatbot questions recorded yet.</p>}
           </section>
+
+          <div className="admin-chart-grid" style={{ marginTop: '1rem' }}>
+            <section className="panel admin-panel">
+              <div className="panel-heading">
+                <div><span className="eyebrow muted">AI TRIAGE FEEDBACK</span><h2>Agreement &amp; Overrides</h2></div>
+                <strong style={{ fontSize: '1.1rem' }}>{aiFeedback.data ? `${aiFeedback.data.overallAgreementRate}%` : '—'}</strong>
+              </div>
+              {aiFeedback.data ? (
+                <div style={{ display: 'grid', gap: '0.6rem', padding: '0 1.25rem 1.25rem' }}>
+                  <p className="muted" style={{ fontSize: '0.85rem', margin: 0 }}>
+                    {aiFeedback.data.totalAnalyzed} analyzed tickets · {aiFeedback.data.totalOverrides} recorded overrides
+                  </p>
+                  {aiFeedback.data.confusionPairs.length ? (
+                    <ul style={{ margin: 0, paddingLeft: '1.1rem', fontSize: '0.85rem' }}>
+                      {aiFeedback.data.confusionPairs.slice(0, 5).map(item => (
+                        <li key={item.pair}>{item.pair} ({item.count})</li>
+                      ))}
+                    </ul>
+                  ) : <p className="muted" style={{ fontSize: '0.85rem', margin: 0 }}>No category or priority overrides recorded yet.</p>}
+                </div>
+              ) : <p className="muted" style={{ padding: '0 1.25rem 1.25rem' }}>Loading AI feedback…</p>}
+            </section>
+
+            <section className="panel admin-panel">
+              <div className="panel-heading">
+                <div><span className="eyebrow muted">CAMPUS HOTSPOTS</span><h2>Block + Category Spikes</h2></div>
+                <span className="mru-count-pill">{hotspots.data ? `${hotspots.data.spikes.length} spikes` : '—'}</span>
+              </div>
+              {hotspots.data ? (
+                <div style={{ display: 'grid', gap: '0.5rem', padding: '0 1.25rem 1.25rem' }}>
+                  {hotspots.data.spikes.length ? hotspots.data.spikes.map(s => (
+                    <div key={`${s.blockName}-${s.category}`} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '0.85rem', padding: '0.4rem 0', borderBottom: '1px solid #f1f5f9' }}>
+                      <span><strong>{s.blockName}</strong> · {s.category}</span>
+                      <span className="mru-status-pill status-escalated">{s.recentCount} ({s.multiplier}x baseline)</span>
+                    </div>
+                  )) : <p className="muted" style={{ fontSize: '0.85rem', margin: 0 }}>No 3x+ spikes detected in the last {hotspots.data.windowDays} days.</p>}
+                </div>
+              ) : <p className="muted" style={{ padding: '0 1.25rem 1.25rem' }}>Checking hotspots…</p>}
+            </section>
+          </div>
         </>
       )}
     </>
