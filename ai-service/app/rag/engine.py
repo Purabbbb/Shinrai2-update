@@ -4,6 +4,7 @@ import os
 import re
 import urllib.request
 import urllib.error
+from app.llm.groq_client import get_groq_config, groq_chat_completion
 
 
 def get_llm_config():
@@ -37,11 +38,11 @@ def embed_texts(texts: list[str]) -> list[list[float]] | None:
         if cfg['provider'] == 'gemini':
             embeddings = []
             for text in texts:
-                url = f"https://generativelanguage.googleapis.com/v1beta/models/{cfg['embedding_model']}:embedContent?key={cfg['api_key']}"
+                url = f"https://generativelanguage.googleapis.com/v1beta/models/{cfg['embedding_model']}:embedContent"
                 req = urllib.request.Request(
                     url,
                     data=json.dumps({'content': {'parts': [{'text': text}]}}).encode('utf-8'),
-                    headers={'Content-Type': 'application/json'},
+                    headers={'Content-Type': 'application/json', 'x-goog-api-key': cfg['api_key']},
                     method='POST',
                 )
                 with urllib.request.urlopen(req, timeout=10) as resp:
@@ -53,7 +54,24 @@ def embed_texts(texts: list[str]) -> list[list[float]] | None:
     return None
 
 
-def generate_grounded_answer(question: str, chunks: list[dict], university_name: str = 'Manavratna University') -> dict:
+def _truncate_sentence(text: str, limit: int = 700) -> str:
+    clean = sanitize_text(text)
+    if len(clean) <= limit:
+        return clean
+    window = clean[:limit]
+    last_end = max(window.rfind('.'), window.rfind('!'), window.rfind('?'), window.rfind('।'))
+    if last_end >= 120:
+        return window[:last_end + 1]
+    last_space = window.rfind(' ')
+    return (window[:last_space] if last_space > 0 else window) + '…'
+
+
+def generate_grounded_answer(
+    question: str,
+    chunks: list[dict],
+    university_name: str = 'Manav Rachna University',
+    history: list[dict] | None = None,
+) -> dict:
     clean_q = sanitize_text(question)
     if not chunks:
         return {
@@ -78,14 +96,40 @@ def generate_grounded_answer(question: str, chunks: list[dict], university_name:
         "Support English and basic Hinglish/Hindi questions clearly and concisely."
     )
 
+    if cfg['provider'] == 'groq' or (cfg['provider'] == 'fallback' and get_groq_config()['enabled']):
+        messages = [{'role': 'system', 'content': system_prompt}]
+        for turn in (history or [])[-6:]:
+            role = turn.get('role')
+            content = sanitize_text(str(turn.get('content', '')))[:1000]
+            if role in ('user', 'assistant') and content:
+                messages.append({'role': role, 'content': content})
+        messages.append({'role': 'user', 'content': f"<retrieved_data>\n{context_str}\n</retrieved_data>\n\nUser Question: {clean_q}"})
+        groq_ans = groq_chat_completion(messages, max_tokens=500, temperature=0.2)
+        if groq_ans:
+            return {'found': True, 'answer': groq_ans, 'provider': 'groq'}
+
     if cfg['api_key'] and cfg['provider'] == 'gemini':
         try:
-            url = f"https://generativelanguage.googleapis.com/v1beta/models/{cfg['model']}:generateContent?key={cfg['api_key']}"
+            url = f"https://generativelanguage.googleapis.com/v1beta/models/{cfg['model']}:generateContent"
+            history_str = '\n'.join(
+                f"{t.get('role')}: {sanitize_text(str(t.get('content', '')))[:500]}"
+                for t in (history or [])[-4:]
+                if t.get('role') in ('user', 'assistant')
+            )
+            prompt_body = f"{system_prompt}\n\n<retrieved_data>\n{context_str}\n</retrieved_data>\n\n"
+            if history_str:
+                prompt_body += f"Recent Conversation:\n{history_str}\n\n"
+            prompt_body += f"User Question: {clean_q}"
             payload = {
-                'contents': [{'role': 'user', 'parts': [{'text': f"{system_prompt}\n\n<retrieved_data>\n{context_str}\n</retrieved_data>\n\nUser Question: {clean_q}"}]}],
+                'contents': [{'role': 'user', 'parts': [{'text': prompt_body}]}],
                 'generationConfig': {'temperature': 0.2, 'maxOutputTokens': 500},
             }
-            req = urllib.request.Request(url, data=json.dumps(payload).encode('utf-8'), headers={'Content-Type': 'application/json'}, method='POST')
+            req = urllib.request.Request(
+                url,
+                data=json.dumps(payload).encode('utf-8'),
+                headers={'Content-Type': 'application/json', 'x-goog-api-key': cfg['api_key']},
+                method='POST',
+            )
             with urllib.request.urlopen(req, timeout=15) as resp:
                 data = json.loads(resp.read().decode('utf-8'))
                 text = data['candidates'][0]['content']['parts'][0]['text'].strip()
@@ -119,7 +163,7 @@ def generate_grounded_answer(question: str, chunks: list[dict], university_name:
 
     # Deterministic grounded fallback when no external LLM key is configured
     top = chunks[0]
-    snippet = sanitize_text(top.get('body', ''))[:700]
+    snippet = _truncate_sentence(top.get('body', ''), 700)
     extra = f"\n\nRelated guide: {chunks[1]['title']}" if len(chunks) > 1 else ''
     return {
         'found': True,

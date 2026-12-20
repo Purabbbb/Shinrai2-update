@@ -37,6 +37,7 @@ const classificationSchema = z.object({
   emergencyType: z.string().nullable().optional(),
   matchedSignals: z.array(z.string().max(200)).max(30).optional(),
   severity: z.enum(['CRITICAL']).nullable().optional(),
+  llmAssessment: z.record(z.string(), z.unknown()).nullable().optional(),
   version: z.string().max(100),
   warnings: z.array(z.string().max(500)).max(20),
 });
@@ -118,6 +119,7 @@ export async function processNextAnalysis() {
       title: complaint.title,
       description: complaint.description,
       hint: complaint.reportedCategory || complaint.category || null,
+      isConfidential: !!complaint.isConfidential,
     }, classificationSchema);
 
     await stage('DUPLICATES');
@@ -157,6 +159,8 @@ export async function processNextAnalysis() {
       text: `${complaint.title} ${complaint.description} ${complaint.location?.label || ''}`,
       nearbyCount: Math.min(1000000, nearbyCount),
       similarCount: matches.length,
+      isConfidential: !!complaint.isConfidential,
+      llmAssessment: classification.llmAssessment ?? null,
     }, urgencySchema);
 
     await stage('ROUTING');

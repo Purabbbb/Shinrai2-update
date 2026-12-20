@@ -3,10 +3,11 @@ from fastapi import FastAPI
 from pydantic import BaseModel, ConfigDict, Field
 from app.classifier.engine import classify
 from app.duplicate.engine import similarity
+from app.llm.groq_client import CONFIDENTIAL_CATEGORIES, classify_and_score_with_groq
 from app.safety.engine import check_safety
-from app.urgency.engine import urgency
+from app.urgency.engine import merge_urgency_with_llm, urgency
 from app.rag.engine import embed_texts, generate_grounded_answer
-from app.settings import RULES
+from app.settings import CATEGORIES, RULES
 
 app = FastAPI(
     title='Manavratna Campus AI Service',
@@ -29,6 +30,7 @@ class ClassificationInput(StrictInput):
     title: str = Field(min_length=3, max_length=200)
     description: str = Field(min_length=5, max_length=5000)
     hint: str | None = Field(default=None, max_length=120)
+    isConfidential: bool = Field(default=False)
 
 
 class Candidate(StrictInput):
@@ -49,6 +51,8 @@ class UrgencyInput(StrictInput):
     text: str = Field(max_length=5400)
     nearbyCount: int = Field(ge=0, le=1000000)
     similarCount: int = Field(ge=0, le=200)
+    isConfidential: bool = Field(default=False)
+    llmAssessment: dict | None = Field(default=None)
 
 
 class TextSimilarityInput(StrictInput):
@@ -66,10 +70,16 @@ class RagChunk(StrictInput):
     body: str = Field(max_length=4000)
 
 
+class RagHistoryItem(StrictInput):
+    role: str = Field(pattern=r'^(user|assistant)$')
+    content: str = Field(max_length=1500)
+
+
 class RagAnswerInput(StrictInput):
     question: str = Field(min_length=2, max_length=1000)
-    universityName: str = Field(default='Manavratna University', max_length=120)
+    universityName: str = Field(default='Manav Rachna University', max_length=120)
     chunks: list[RagChunk] = Field(max_length=10)
+    history: list[RagHistoryItem] = Field(default_factory=list, max_length=8)
 
 
 @app.get('/health')
@@ -92,11 +102,41 @@ def safety_check(body: SafetyInput):
 def classification(body: ClassificationInput):
     safety = check_safety(f'{body.title} {body.description}')
     result = classify(body.title, body.description, body.hint)
+    result['secondaryCategories'] = []
+    result['detectedLanguage'] = 'unknown'
+    result['suspectedEmergency'] = False
+    result['model'] = None
+    result['llmAssessment'] = None
+
     if safety['isEmergency']:
         result['category'] = 'Emergency / Crisis'
         result['confidence'] = 0.99
         result['source'] = 'text_rules'
         result['matchedTerms'] = safety['matchedSignals']
+        result['method'] = 'rules'
+    else:
+        is_conf = body.isConfidential or (result['category'] in CONFIDENTIAL_CATEGORIES)
+        llm_res, llm_model = classify_and_score_with_groq(
+            body.title,
+            body.description,
+            list(CATEGORIES),
+            hint=body.hint,
+            is_confidential=is_conf,
+        )
+        if llm_res:
+            result['llmAssessment'] = llm_res
+            result['model'] = llm_model
+            result['method'] = 'llm+rules'
+            result['secondaryCategories'] = llm_res.get('secondaryCategories', [])
+            result['detectedLanguage'] = llm_res.get('detectedLanguage', 'unknown')
+            result['suspectedEmergency'] = bool(llm_res.get('suspectedEmergency', False))
+            if llm_res['confidence'] >= 0.55 and result['category'] not in CONFIDENTIAL_CATEGORIES:
+                result['category'] = llm_res['category']
+                result['confidence'] = llm_res['confidence']
+                result['source'] = 'llm'
+        else:
+            result['method'] = 'rules'
+
     result['isEmergency'] = safety['isEmergency']
     result['emergencyType'] = safety['emergencyType']
     result['matchedSignals'] = safety['matchedSignals']
@@ -129,7 +169,25 @@ def text_similarity(body: TextSimilarityInput):
 
 @app.post('/urgency')
 def scoring(body: UrgencyInput):
-    return urgency(body.category, body.text, body.nearbyCount, body.similarCount)
+    safety = check_safety(body.text)
+    rules_res = urgency(body.category, body.text, body.nearbyCount, body.similarCount)
+    if safety['isEmergency']:
+        return rules_res
+    llm_res = body.llmAssessment
+    llm_model = None
+    if llm_res is None:
+        is_conf = body.isConfidential or (body.category in CONFIDENTIAL_CATEGORIES)
+        llm_res, llm_model = classify_and_score_with_groq(
+            body.text[:160],
+            body.text,
+            list(CATEGORIES),
+            hint=body.category,
+            is_confidential=is_conf,
+        )
+    else:
+        from app.llm.groq_client import get_groq_config
+        llm_model = get_groq_config().get('model') or None
+    return merge_urgency_with_llm(rules_res, body.category, llm_res, llm_model, emergency_detected=False)
 
 
 @app.post('/rag/embed')
@@ -139,4 +197,9 @@ def rag_embed(body: EmbedInput):
 
 @app.post('/rag/answer')
 def rag_answer(body: RagAnswerInput):
-    return generate_grounded_answer(body.question, [c.model_dump() for c in body.chunks], body.universityName)
+    return generate_grounded_answer(
+        body.question,
+        [c.model_dump() for c in body.chunks],
+        body.universityName,
+        [h.model_dump() for h in body.history],
+    )

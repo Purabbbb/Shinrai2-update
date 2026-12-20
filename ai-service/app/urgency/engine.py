@@ -27,5 +27,74 @@ def urgency(category, text, nearby_count, similar_count):
         'level': level,
         'factors': factors,
         'thresholds': {'medium': RULES['mediumThreshold'], 'high': RULES['highThreshold']},
+        'method': 'rules',
+        'model': None,
         'version': RULES['version'],
+    }
+
+
+SAFETY_CATEGORIES = {
+    'Harassment / Ragging (Confidential)',
+    'Safety / Security / Fire Hazard',
+    'Emergency / Crisis',
+    'Academic Grievance / Counselling (Confidential)',
+}
+
+
+def merge_urgency_with_llm(
+    rules_result: dict,
+    category: str,
+    llm_result: dict | None,
+    llm_model: str | None,
+    emergency_detected: bool = False,
+) -> dict:
+    if not llm_result:
+        return rules_result
+
+    factors = list(rules_result['factors'])
+    has_safety_signal = any(
+        f['name'] in ('Safety signals', 'Critical hazard indicators') and f['contribution'] > 0
+        for f in factors
+    )
+    has_safety_floor = has_safety_signal or (category in SAFETY_CATEGORIES) or emergency_detected
+
+    llm_score = float(llm_result.get('urgencyScore', rules_result['score']))
+    rules_score = float(rules_result['score'])
+
+    if has_safety_floor:
+        merged_score = max(rules_score, llm_score)
+        blend_note = 'Safety floor preserved: max(rules, LLM).'
+    else:
+        merged_score = 0.4 * rules_score + 0.6 * llm_score
+        blend_note = 'Weighted blend: 0.4*rules + 0.6*LLM.'
+
+    suspected = bool(llm_result.get('suspectedEmergency', False))
+    if suspected and not emergency_detected:
+        merged_score = max(merged_score, float(RULES['highThreshold']))
+
+    merged_score = round(min(1.0, max(0.0, merged_score)), 2)
+    level = 'HIGH' if merged_score >= RULES['highThreshold'] else 'MEDIUM' if merged_score >= RULES['mediumThreshold'] else 'LOW'
+
+    reasons = llm_result.get('reasons') or []
+    reason_text = '; '.join(reasons[:2]) if reasons else blend_note
+    factors.append({
+        'name': 'LLM assessment',
+        'contribution': round(llm_score, 4),
+        'reason': f'{blend_note} {reason_text}'.strip(),
+    })
+    if suspected and not emergency_detected:
+        factors.append({
+            'name': 'LLM suspected emergency',
+            'contribution': round(float(RULES['highThreshold']), 4),
+            'reason': 'Flagged for human review (not auto-CRITICAL).',
+        })
+
+    return {
+        'score': merged_score,
+        'level': level,
+        'factors': factors,
+        'thresholds': rules_result['thresholds'],
+        'method': 'llm+rules',
+        'model': llm_model,
+        'version': rules_result['version'],
     }

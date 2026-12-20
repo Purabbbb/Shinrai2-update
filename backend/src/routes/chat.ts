@@ -114,10 +114,11 @@ chatRouter.post('/ask', chatLimit, asyncHandler(async (req, res) => {
   }).strict().parse(req.body);
 
   const user = req.currentUser!;
+  let existingSession = body.sessionId ? await ChatSession.findOne({ _id: body.sessionId, userId: user._id }) : null;
   const safety = await checkSafety(body.question);
   if (safety.isEmergency) {
     const crisisText = 'If you or someone nearby is in immediate danger or experiencing a medical, fire, or mental health crisis, please reach out to emergency support right away. You can also submit a confidential emergency report, though help is never conditional on raising a ticket.';
-    let session = body.sessionId ? await ChatSession.findOne({ _id: body.sessionId, userId: user._id }) : null;
+    let session = existingSession;
     if (!session) {
       session = await ChatSession.create({
         userId: user._id,
@@ -150,6 +151,10 @@ chatRouter.post('/ask', chatLimit, asyncHandler(async (req, res) => {
     return;
   }
 
+  const boundedHistory = existingSession
+    ? existingSession.messages.slice(-6).map(m => ({ role: m.role, content: String(m.content || '').slice(0, 1200) }))
+    : [];
+
   const chunks = await retrieveChunks(body.question, user.role);
 
   let ragResult = {
@@ -167,6 +172,7 @@ chatRouter.post('/ask', chatLimit, asyncHandler(async (req, res) => {
           question: body.question,
           universityName: universityConfig.name,
           chunks: chunks.map(c => ({ title: c.title, body: c.body })),
+          history: boundedHistory,
         }),
         signal: AbortSignal.timeout(15000),
       });
@@ -205,7 +211,7 @@ chatRouter.post('/ask', chatLimit, asyncHandler(async (req, res) => {
       }))
     : [];
 
-  let session = body.sessionId ? await ChatSession.findOne({ _id: body.sessionId, userId: user._id }) : null;
+  let session = existingSession;
   if (!session) {
     session = await ChatSession.create({
       userId: user._id,
