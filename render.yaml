@@ -24,11 +24,21 @@ services:
       - key: UPLOAD_DIR
         value: /app/uploads
       - key: UNIVERSITY_NAME
-        value: Manavratna University
+        value: Manav Rachna University
       - key: UNIVERSITY_SHORT_NAME
         value: MRU
       - key: ALLOWED_EMAIL_DOMAINS
-        value: manavratna.edu.in,mru.edu.in
+        value: manavrachna.edu.in,manavrachna.com,mru.edu.in
+      - key: CAMPUS_SECURITY_PHONE
+        sync: false
+      - key: CAMPUS_MEDICAL_PHONE
+        sync: false
+      - key: COUNSELLING_PHONE
+        sync: false
+      - key: NATIONAL_EMERGENCY_NUMBER
+        sync: false
+      - key: MENTAL_HEALTH_HELPLINE
+        sync: false
       - key: REQUIRE_EMAIL_VERIFICATION
         value: "false"
       - key: VECTOR_SEARCH_ENABLED
@@ -53,6 +63,18 @@ services:
     envVars:
       - key: LLM_PROVIDER
         value: fallback
+      - key: LLM_ENABLED
+        value: "false"
+      - key: GROQ_API_KEY
+        sync: false
+      - key: GROQ_MODEL
+        sync: false
+      - key: GROQ_TIMEOUT_SECONDS
+        value: "6"
+      - key: ALLOW_LLM_FOR_CONFIDENTIAL
+        value: "false"
+      - key: ACADEMIC_CALENDAR_PATH
+        sync: false
       - key: LLM_API_KEY
         sync: false
       - key: LLM_MODEL
@@ -70,11 +92,11 @@ services:
       - key: VITE_API_ORIGIN
         sync: false
       - key: VITE_UNIVERSITY_NAME
-        value: Manavratna University
+        value: Manav Rachna University
       - key: VITE_UNIVERSITY_SHORT_NAME
         value: MRU
       - key: VITE_ALLOWED_EMAIL_DOMAINS
-        value: manavratna.edu.in,mru.edu.in
+        value: manavrachna.edu.in,manavrachna.com,mru.edu.in
     routes:
       - type: rewrite
         source: /*

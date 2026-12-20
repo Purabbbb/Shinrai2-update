@@ -1,4 +1,4 @@
-# Manavratna University — Campus Help, Issue Resolution & Knowledge Portal
+# Manav Rachna University — Campus Help, Issue Resolution & Knowledge Portal
 
 A university-exclusive campus helpdesk, issue-resolution workflow, Lost & Found board, Knowledge Base, and RAG-powered Campus Assistant built on React + Vite + TypeScript, Express + TypeScript + Mongoose + MongoDB, and Python FastAPI.
 
@@ -41,3 +41,15 @@ See [.env.example](.env.example) for all configurable keys.
    npm run test:ai
    node --experimental-strip-types --test backend/tests/campus.test.ts
    ```
+
+## AI Safety, Groq Triage & Evaluation
+See [docs/AI.md](docs/AI.md) for the emergency/crisis detector, multilingual classification rules, Groq LLM integration, academic-calendar urgency context, and override feedback loop.
+
+```bash
+# Run AI unit tests & 150+ case safety/accuracy evaluation (enforces 100% emergency recall)
+PYTHONPATH=ai-service python -m unittest discover -s ai-service/tests
+python ai-service/tests/eval.py
+
+# Run campus & safety/feedback backend tests
+node --experimental-strip-types --test backend/tests/campus.test.ts backend/tests/safety_and_feedback.test.ts
+```

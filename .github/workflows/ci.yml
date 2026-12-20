@@ -1,0 +1,45 @@
+name: CI
+
+on:
+  push:
+    branches: [main, master, "feat/**"]
+  pull_request:
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22.12.0"
+          cache: npm
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install Node dependencies
+        run: npm ci
+
+      - name: Install Python dependencies
+        run: pip install -r ai-service/requirements.txt
+
+      - name: Typecheck workspaces
+        run: npm run typecheck
+
+      - name: Build backend
+        run: npm run build --workspace backend
+
+      - name: Run AI unit tests
+        env:
+          PYTHONPATH: ai-service
+        run: python -m unittest discover -s ai-service/tests
+
+      - name: Run AI safety & accuracy evaluation (100% emergency recall gate)
+        run: python ai-service/tests/eval.py
+
+      - name: Run backend campus & safety tests
+        run: node --experimental-strip-types --test backend/tests/campus.test.ts backend/tests/safety_and_feedback.test.ts
