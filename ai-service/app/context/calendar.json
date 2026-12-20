@@ -1,0 +1,24 @@
+{
+  "timezone": "Asia/Kolkata",
+  "lectureHours": {
+    "days": [0, 1, 2, 3, 4, 5],
+    "start": "08:30",
+    "end": "17:00"
+  },
+  "hostelNightWindow": {
+    "start": "22:00",
+    "end": "06:00"
+  },
+  "examWeeks": [
+    { "name": "Mid-Semester Examinations", "start": "2026-10-12", "end": "2026-10-24" },
+    { "name": "End-Semester Examinations", "start": "2026-12-07", "end": "2026-12-23" },
+    { "name": "Spring Mid-Semester Examinations", "start": "2027-03-08", "end": "2027-03-20" },
+    { "name": "Spring End-Semester Examinations", "start": "2027-05-10", "end": "2027-05-26" }
+  ],
+  "holidays": [
+    "2026-01-26",
+    "2026-08-15",
+    "2026-10-02",
+    "2026-12-25"
+  ]
+}

@@ -53,6 +53,8 @@ class UrgencyInput(StrictInput):
     similarCount: int = Field(ge=0, le=200)
     isConfidential: bool = Field(default=False)
     llmAssessment: dict | None = Field(default=None)
+    createdAt: str | None = Field(default=None, max_length=64)
+    locationType: str | None = Field(default=None, max_length=40)
 
 
 class TextSimilarityInput(StrictInput):
@@ -170,7 +172,14 @@ def text_similarity(body: TextSimilarityInput):
 @app.post('/urgency')
 def scoring(body: UrgencyInput):
     safety = check_safety(body.text)
-    rules_res = urgency(body.category, body.text, body.nearbyCount, body.similarCount)
+    rules_res = urgency(
+        body.category,
+        body.text,
+        body.nearbyCount,
+        body.similarCount,
+        created_at=body.createdAt,
+        location_type=body.locationType,
+    )
     if safety['isEmergency']:
         return rules_res
     llm_res = body.llmAssessment

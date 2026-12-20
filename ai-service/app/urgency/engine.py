@@ -1,8 +1,9 @@
 from app.classifier.engine import normalize, matches
+from app.context.engine import evaluate_time_context
 from app.settings import RULES
 
 
-def urgency(category, text, nearby_count, similar_count):
+def urgency(category, text, nearby_count, similar_count, created_at=None, location_type=None):
     text = normalize(text)
     safety = matches(text, r'\b(?:danger\w*|unsafe|fire|smoke|spark\w*|short\s*circuit|electric\s*shock|harass\w*|ragging|medical|emergency|urgent)\b')
     water_leak = matches(text, r'\b(?:water|paani|pani|leak\w*|seepage|overflow\w*|flood\w*)\b|(?<![\w\u0900-\u097F])(?:पानी|लीक)(?![\w\u0900-\u097F])')
@@ -23,6 +24,7 @@ def urgency(category, text, nearby_count, similar_count):
         ('Similar reports', RULES['similarReportsWeight'] * min(similar_count / 5, 1), f'{similar_count} similar reports in same block.'),
         ('Critical hazard indicators', RULES['accidentWeight'] if accident else 0, ', '.join(dict.fromkeys(accident)) or 'No critical hazard matched.'),
     ]
+    rows.extend(evaluate_time_context(category, text, created_at=created_at, location_type=location_type))
     factors = [{'name': name, 'contribution': round(value, 4), 'reason': reason} for name, value, reason in rows]
     score = round(min(1, sum(row['contribution'] for row in factors)), 2)
     level = 'HIGH' if score >= RULES['highThreshold'] else 'MEDIUM' if score >= RULES['mediumThreshold'] else 'LOW'

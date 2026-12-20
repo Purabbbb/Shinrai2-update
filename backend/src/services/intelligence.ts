@@ -154,6 +154,8 @@ export async function processNextAnalysis() {
       ...blockFilter,
     });
 
+    const blockNameLower = String(complaint.location?.blockName || '').toLowerCase();
+    const locationType = /hostel|mess/.test(blockNameLower) ? 'hostel' : 'academic';
     const urgency = await inference('/urgency', {
       category: classification.category,
       text: `${complaint.title} ${complaint.description} ${complaint.location?.label || ''}`,
@@ -161,6 +163,8 @@ export async function processNextAnalysis() {
       similarCount: matches.length,
       isConfidential: !!complaint.isConfidential,
       llmAssessment: classification.llmAssessment ?? null,
+      createdAt: complaint.createdAt ? new Date(complaint.createdAt).toISOString() : undefined,
+      locationType,
     }, urgencySchema);
 
     await stage('ROUTING');
