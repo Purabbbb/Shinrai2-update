@@ -1,6 +1,9 @@
 {
-  "buildCommand": "npm run build --workspace frontend",
+  "framework": "vite",
+  "installCommand": "npm ci && npm install --no-save --ignore-scripts @rollup/rollup-linux-x64-gnu@4.60.1",
+  "buildCommand": "npm run typecheck --workspace frontend && ./node_modules/.bin/vite build frontend",
   "outputDirectory": "frontend/dist",
-  "installCommand": "npm ci",
-  "framework": "vite"
+  "rewrites": [
+    { "source": "/(.*)", "destination": "/index.html" }
+  ]
 }

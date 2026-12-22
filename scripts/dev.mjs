@@ -137,8 +137,8 @@ try {
   });
   console.log('Starting frontend...');
   startNode(['--experimental-strip-types', path.join(root, 'scripts', 'frontend.mjs'), 'serve'], 'Frontend');
-  await waitForReady('http://127.0.0.1:5173', 'Frontend', async response => (await response.text()).includes('Manavratna'));
-  console.log('\nManavratna University · Campus Helpdesk');
+  await waitForReady('http://127.0.0.1:5173', 'Frontend', async response => (await response.text()).includes('Manav Rachna'));
+  console.log('\nManav Rachna University · Campus Helpdesk');
   console.log('Open http://localhost:5173 — sign in with your account; administrators use /admin/login.');
   console.log('Press Ctrl+C to stop the web server, API, and local database.');
 } catch (error) {
