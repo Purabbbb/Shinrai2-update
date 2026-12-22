@@ -20,6 +20,10 @@ import { knowledgeRouter } from './routes/knowledge.js';
 import { lostFoundRouter } from './routes/lostFound.js';
 import { chatRouter } from './routes/chat.js';
 import { ApiError, errorHandler } from './utils/errors.js';
+import { Complaint } from './models/complaint.js';
+import { CampusBlock } from './models/campus.js';
+import { Department, SlaRule } from './models/index.js';
+import { KnowledgeArticle } from './models/knowledge.js';
 
 export function createApp() {
   const app = express();
@@ -81,6 +85,33 @@ export function createApp() {
       supportEmail: universityConfig.supportEmail,
       crisisHelplines: universityConfig.crisisHelplines,
     });
+  });
+
+  let cachedPublicStats: { expiresAt: number; payload: unknown } | null = null;
+  app.get('/api/public/stats', async (_req, res) => {
+    const now = Date.now();
+    if (cachedPublicStats && cachedPublicStats.expiresAt > now) {
+      res.setHeader('Cache-Control', 'public, max-age=60');
+      res.json(cachedPublicStats.payload);
+      return;
+    }
+    try {
+      const [totalIssues, resolvedIssues, departmentsCount, blocksCount, publishedArticles, slaRules] = await Promise.all([
+        Complaint.countDocuments({ parentComplaintId: null }),
+        Complaint.countDocuments({ parentComplaintId: null, status: { $in: ['SOLVED', 'CLOSED'] } }),
+        Department.countDocuments({ active: true }),
+        CampusBlock.countDocuments({ active: true }),
+        KnowledgeArticle.countDocuments({ published: true }),
+        SlaRule.find().select('priority hours').lean(),
+      ]);
+      const slaHours = Object.fromEntries(slaRules.map(r => [r.priority, r.hours]));
+      const payload = { totalIssues, resolvedIssues, departmentsCount, blocksCount, publishedArticles, slaHours };
+      cachedPublicStats = { expiresAt: now + 60_000, payload };
+      res.setHeader('Cache-Control', 'public, max-age=60');
+      res.json(payload);
+    } catch {
+      res.json({ totalIssues: 0, resolvedIssues: 0, departmentsCount: 0, blocksCount: 0, publishedArticles: 0, slaHours: {} });
+    }
   });
 
   app.use('/api/knowledge', knowledgeRouter);

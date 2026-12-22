@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { BookOpen, CheckCircle2, Loader2, Send, ShieldAlert } from 'lucide-react';
 import { CrisisBanner, type CrisisHelplines } from '../components/CrisisBanner';
 import { useToast } from '../components/ui';
@@ -17,13 +17,31 @@ interface SuggestedArticle {
 export default function ReportIssue() {
   const { user } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
   const toast = useToast();
   const [searchParams] = useSearchParams();
+
+  const initialPrefillTitle = (() => {
+    const fromParam = searchParams.get('title');
+    if (fromParam) return fromParam;
+    const stateTitle = (location.state as { prefillTitle?: string } | null)?.prefillTitle;
+    if (stateTitle) return stateTitle;
+    try {
+      const stored = sessionStorage.getItem('shinrai_prefill_issue');
+      if (stored) {
+        sessionStorage.removeItem('shinrai_prefill_issue');
+        return stored;
+      }
+    } catch {
+      // ignore storage errors
+    }
+    return '';
+  })();
 
   const [issueTypes, setIssueTypes] = useState<IssueType[]>([]);
   const [blocks, setBlocks] = useState<CampusBlock[]>([]);
   const [selectedTypeId, setSelectedTypeId] = useState('');
-  const [title, setTitle] = useState(searchParams.get('title') || '');
+  const [title, setTitle] = useState(initialPrefillTitle);
   const [description, setDescription] = useState('');
   const [blockId, setBlockId] = useState('');
   const [floor, setFloor] = useState('');

@@ -41,7 +41,24 @@ export default function AuthPage({ register = false, admin = false }: { register
     setForgotSent(false);
   }, [register, admin]);
 
-  if (auth.user) return <Navigate to={rolePath(auth.user.role)} replace />;
+  function safeNextPath(raw: string | null | undefined): string | null {
+    if (!raw) return null;
+    const trimmed = raw.trim();
+    if (!trimmed.startsWith('/') || trimmed.startsWith('//') || trimmed.includes('\\') || trimmed.includes('://')) return null;
+    return trimmed;
+  }
+
+  const nextQuery = safeNextPath(new URLSearchParams(location.search).get('next'));
+  const validRoles: Role[] = ['STUDENT', 'FACULTY', 'MENTOR', 'STAFF', 'ADMIN'];
+  function resolveAllowedDestination(userRole: Role, candidate: string | null | undefined): string {
+    const safe = safeNextPath(candidate);
+    if (safe && (validRoles.some(r => canAccessWorkspace({ role: userRole } as never, r) && safe.startsWith(`/${r.toLowerCase()}/`)) || /^\/(community|help|lost-found|chat)/.test(safe))) {
+      return safe;
+    }
+    return rolePath(userRole);
+  }
+
+  if (auth.user) return <Navigate to={resolveAllowedDestination(auth.user.role, nextQuery)} replace />;
 
   async function signIn(email: string, password: string, mode: string) {
     setBusy(mode);
@@ -79,11 +96,8 @@ export default function AuthPage({ register = false, admin = false }: { register
       }
 
       const user = await auth.login(email, password, admin ? 'ADMIN' : undefined);
-      const from = (location.state as { from?: string } | null)?.from;
-      const validRoles: Role[] = ['STUDENT', 'FACULTY', 'MENTOR', 'STAFF', 'ADMIN'];
-      const destination = from && (validRoles.some(r => canAccessWorkspace(user, r) && from.startsWith(`/${r.toLowerCase()}/`)) || /^\/(community|help|lost-found|chat)/.test(from))
-        ? from
-        : rolePath(user.role);
+      const from = nextQuery || (location.state as { from?: string } | null)?.from;
+      const destination = resolveAllowedDestination(user.role, from);
       toast(`Welcome back, ${user.name.split(' ')[0]}.`);
       navigate(destination, { replace: true });
     } catch (failure) {

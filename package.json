@@ -28,6 +28,7 @@
     "render:film:preview": "node scripts/render-brand-film.mjs --preview"
   },
   "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
     "@playwright/test": "1.55.1",
     "mongodb-memory-server-core": "10.2.0",
     "tsx": "4.20.5",

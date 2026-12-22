@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 1000" fill="none">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1600" y2="1000" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#0A1830"/>
+      <stop offset="60%" stop-color="#0F2447"/>
+      <stop offset="100%" stop-color="#1B3664"/>
+    </linearGradient>
+  </defs>
+  <rect width="1600" height="1000" fill="url(#bg)"/>
+  <circle cx="1320" cy="200" r="260" fill="#C9971A" fill-opacity="0.12"/>
+  <path d="M160 820H1440M240 820V380L560 280V820M560 440H1040V820M1040 340L1360 420V820" stroke="#C9971A" stroke-opacity="0.45" stroke-width="3"/>
+  <g stroke="#FFFFFF" stroke-opacity="0.16" stroke-width="2">
+    <line x1="320" y1="420" x2="320" y2="760"/><line x1="400" y1="395" x2="400" y2="760"/><line x1="480" y1="370" x2="480" y2="760"/>
+    <rect x="640" y="510" width="90" height="70" rx="4"/><rect x="760" y="510" width="90" height="70" rx="4"/><rect x="880" y="510" width="90" height="70" rx="4"/>
+    <rect x="640" y="620" width="90" height="70" rx="4"/><rect x="760" y="620" width="90" height="70" rx="4"/><rect x="880" y="620" width="90" height="70" rx="4"/>
+  </g>
+  <text x="160" y="150" fill="#C9971A" font-family="system-ui, sans-serif" font-size="22" font-weight="700" letter-spacing="4">MANAV RACHNA UNIVERSITY · PLACEHOLDER</text>
+  <text x="160" y="210" fill="#FFFFFF" font-family="Georgia, serif" font-size="52">G Block &amp; Academic Wing</text>
+</svg>

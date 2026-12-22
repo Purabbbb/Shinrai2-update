@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 1000" fill="none">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1600" y2="1000" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#0F2447"/>
+      <stop offset="100%" stop-color="#0A1830"/>
+    </linearGradient>
+  </defs>
+  <rect width="1600" height="1000" fill="url(#bg)"/>
+  <circle cx="800" cy="300" r="240" fill="#C9971A" fill-opacity="0.1"/>
+  <path d="M180 820H1420M280 820V320L800 220L1320 320V820" stroke="#C9971A" stroke-opacity="0.45" stroke-width="3"/>
+  <g stroke="#FFFFFF" stroke-opacity="0.18" stroke-width="2">
+    <line x1="280" y1="440" x2="1320" y2="440"/><line x1="280" y1="560" x2="1320" y2="560"/><line x1="280" y1="680" x2="1320" y2="680"/>
+    <line x1="540" y1="320" x2="540" y2="820"/><line x1="800" y1="220" x2="800" y2="820"/><line x1="1060" y1="320" x2="1060" y2="820"/>
+  </g>
+  <text x="160" y="150" fill="#C9971A" font-family="system-ui, sans-serif" font-size="22" font-weight="700" letter-spacing="4">MANAV RACHNA UNIVERSITY · PLACEHOLDER</text>
+  <text x="160" y="210" fill="#FFFFFF" font-family="Georgia, serif" font-size="52">L Block, K Block &amp; Research Labs</text>
+</svg>

@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { Suspense, lazy, useEffect } from 'react';
 import CommunityLayout from './layouts/CommunityLayout';
 import CommunityFeed from './pages/community/Feed';
 import CommunityDetail from './pages/community/Detail';
@@ -35,6 +35,8 @@ import LostFound from './pages/LostFound';
 import HelpChat from './pages/HelpChat';
 import { canAccessWorkspace, rolePath, type Role } from './types';
 import { universityConfig } from './universityConfig';
+
+const Landing = lazy(() => import('./pages/Landing'));
 
 function AuthRequired() {
   const { user, loading, connectionError, refresh } = useAuth();
@@ -85,7 +87,7 @@ export default function App() {
     <>
       <a href="#main-content" className="skip-link">Skip to content</a>
       <Routes>
-        <Route path="/" element={<Navigate to="/login" replace />} />
+        <Route path="/" element={<Suspense fallback={<div className="fullpage-state"><Spinner label="Loading…" /></div>}><Landing /></Suspense>} />
         <Route path="/login" element={<Auth />} />
         <Route path="/admin/login" element={<Auth admin />} />
         <Route path="/register" element={<Auth register />} />
